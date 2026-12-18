@@ -438,7 +438,7 @@
 
     function aplicarPlantillaFuturosAItems(items) {
       if (!Array.isArray(items) || !plantillaFuturos || typeof plantillaFuturos !== 'object') return items;
-      return items.map(it => {
+      const resultado = items.map(it => {
         const keyExact = claveBloqueEstable(it);
         const keyNombre = clavePorNombre(it.accion);
         const rule = plantillaFuturos[keyNombre] || plantillaFuturos[keyExact];
@@ -452,6 +452,82 @@
         if (typeof rule.categoria === 'string' && !rule.soloDuracion) copy.categoria = rule.categoria;
         return copy;
       });
+
+      const customLines = Array.isArray(plantillaFuturos._customLines) ? plantillaFuturos._customLines : [];
+      if (customLines.length > 0) {
+        const existentesNorm = new Set(resultado.map(x => `${x.seccion || ''}::${normalizarNombreAccion(x.accion)}`));
+        const existentesId = new Set(resultado.map(x => x.id));
+        customLines.forEach(cl => {
+          if (!cl || !cl.accion) return;
+          const sig = `${cl.seccion || ''}::${normalizarNombreAccion(cl.accion)}`;
+          if (existentesId.has(cl.id) || existentesNorm.has(sig)) return;
+          const nueva = {
+            id: cl.id || ('custom-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+            seccion: cl.seccion || 'PREVIA',
+            offsetSec: cl.offsetSec !== undefined ? cl.offsetSec : null,
+            refSec: cl.refSec !== undefined ? cl.refSec : (cl.offsetSec !== undefined ? cl.offsetSec : null),
+            tRelativoTexto: cl.tRelativoTexto || 'SECUENCIA',
+            duracion: cl.duracion || '',
+            esHitoFijo: !!cl.locked,
+            locked: !!cl.locked,
+            destino: cl.destino || 'PGM',
+            categoria: cl.categoria || 'TECNICO',
+            accion: cl.accion,
+            detalle: cl.detalle || '',
+            tecnica: cl.tecnica || ''
+          };
+          const afterId = cl.afterId;
+          const insertIdx = afterId ? resultado.findIndex(x => x.id === afterId) : -1;
+          if (insertIdx !== -1) {
+            resultado.splice(insertIdx + 1, 0, nueva);
+          } else {
+            const lastSecIdx = resultado.map(x => x.seccion).lastIndexOf(nueva.seccion);
+            if (lastSecIdx !== -1) resultado.splice(lastSecIdx + 1, 0, nueva);
+            else resultado.push(nueva);
+          }
+          existentesNorm.add(sig);
+        });
+      }
+      return resultado;
+    }
+
+    function registrarLineaNuevaEnFuturos(item, afterId = null) {
+      if (!item || !item.accion) return;
+      if (!Array.isArray(plantillaFuturos._customLines)) plantillaFuturos._customLines = [];
+      const norm = normalizarNombreAccion(item.accion);
+      const sec = item.seccion || 'PREVIA';
+      const existe = plantillaFuturos._customLines.some(
+        x => (x.seccion || 'PREVIA') === sec && normalizarNombreAccion(x.accion) === norm
+      );
+      if (!existe) {
+        plantillaFuturos._customLines.push({
+          id: item.id,
+          seccion: sec,
+          offsetSec: item.offsetSec !== undefined ? item.offsetSec : null,
+          refSec: item.refSec !== undefined ? item.refSec : (item.offsetSec !== undefined ? item.offsetSec : null),
+          tRelativoTexto: item.tRelativoTexto || 'SECUENCIA',
+          duracion: item.duracion || '',
+          locked: !!item.locked,
+          destino: item.destino || 'PGM',
+          categoria: item.categoria || 'TECNICO',
+          accion: item.accion,
+          detalle: item.detalle || '',
+          tecnica: item.tecnica || '',
+          afterId: afterId || null,
+          updatedAt: Date.now()
+        });
+      }
+      guardarPlantillaFuturos();
+    }
+
+    function eliminarLineaNuevaDeFuturos(item) {
+      if (!item || !Array.isArray(plantillaFuturos._customLines)) return;
+      const norm = normalizarNombreAccion(item.accion);
+      const sec = item.seccion || 'PREVIA';
+      plantillaFuturos._customLines = plantillaFuturos._customLines.filter(
+        x => !(x.id === item.id || ((x.seccion || 'PREVIA') === sec && normalizarNombreAccion(x.accion) === norm))
+      );
+      guardarPlantillaFuturos();
     }
 
     function cargarPlantillaFuturos() {
@@ -1153,9 +1229,13 @@
     }
 
     function eliminarFila(id) {
+      const removed = state.items.find(x => x.id === id);
       state.items = state.items.filter(x => x.id !== id);
       delete state.completed[id];
       state.openMenuId = null;
+      if (removed && String(removed.id || '').startsWith('custom-')) {
+        eliminarLineaNuevaDeFuturos(removed);
+      }
       guardarEstado();
       renderEscaleta();
     }
@@ -1214,6 +1294,7 @@
       const tRelativoTexto = offsetSec !== null ? formatSignedHMS(offsetSec) : 'SECUENCIA';
 
       let targetItem = null;
+      const esNueva = !id;
       if (id) {
         const it = state.items.find(x => x.id === id);
         if (it) {
@@ -1222,12 +1303,22 @@
         }
       } else {
         targetItem = { id: 'custom-' + Date.now(), seccion, offsetSec, refSec: offsetSec, tRelativoTexto, duracion, esHitoFijo: locked, locked, destino, categoria, accion, detalle, tecnica };
-        state.items.push(targetItem);
+        const lastSecIdx = state.items.map(x => x.seccion).lastIndexOf(seccion);
+        if (lastSecIdx !== -1) state.items.splice(lastSecIdx + 1, 0, targetItem);
+        else state.items.push(targetItem);
       }
 
       if (propagar && targetItem) {
+        if (esNueva || String(targetItem.id || '').startsWith('custom-')) {
+          const prevIdx = state.items.findIndex(x => x.id === targetItem.id) - 1;
+          const afterId = prevIdx >= 0 ? state.items[prevIdx].id : null;
+          eliminarLineaNuevaDeFuturos(targetItem);
+          registrarLineaNuevaEnFuturos(targetItem, afterId);
+        }
         const n = propagarBloqueAFuturos(targetItem, false, true);
-        if (n > 0) {
+        if (esNueva) {
+          mostrarToast('✓ Línea creada y añadida a futuros partidos sin jugar.');
+        } else if (n > 0) {
           mostrarToast(`✓ Guardado, aplicado a ${n} línea(s) más con el mismo nombre y a futuros partidos.`);
         } else {
           mostrarToast('✓ Guardado y propagado a futuros partidos sin jugar.');
