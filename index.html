@@ -419,27 +419,37 @@
     let plantillaFuturos = {}; // mapa por clave estable (id o accion) -> { duracion, spotsList, detalle, tecnica, destino, categoria }
     let localMutationTs = 0;
 
+    function normalizarNombreAccion(accion) {
+      return (accion || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    }
+
     function claveBloqueEstable(it) {
       if (!it) return '';
       if (it.id && !String(it.id).startsWith('custom-') && !String(it.id).startsWith('item-')) {
         return `${it.seccion || ''}::${it.id}`;
       }
-      return `${it.seccion || ''}::${(it.accion || '').trim().toUpperCase()}`;
+      return `${it.seccion || ''}::${normalizarNombreAccion(it.accion)}`;
+    }
+
+    function clavePorNombre(accion) {
+      const norm = normalizarNombreAccion(accion);
+      return norm ? `NOMBRE::${norm}` : '';
     }
 
     function aplicarPlantillaFuturosAItems(items) {
       if (!Array.isArray(items) || !plantillaFuturos || typeof plantillaFuturos !== 'object') return items;
       return items.map(it => {
-        const key = claveBloqueEstable(it);
-        const rule = plantillaFuturos[key];
+        const keyExact = claveBloqueEstable(it);
+        const keyNombre = clavePorNombre(it.accion);
+        const rule = plantillaFuturos[keyNombre] || plantillaFuturos[keyExact];
         if (!rule) return it;
         const copy = { ...it };
         if (typeof rule.duracion === 'string') copy.duracion = rule.duracion;
         if (Array.isArray(rule.spotsList)) copy.spotsList = JSON.parse(JSON.stringify(rule.spotsList));
-        if (typeof rule.detalle === 'string') copy.detalle = rule.detalle;
-        if (typeof rule.tecnica === 'string') copy.tecnica = rule.tecnica;
-        if (typeof rule.destino === 'string') copy.destino = rule.destino;
-        if (typeof rule.categoria === 'string') copy.categoria = rule.categoria;
+        if (typeof rule.detalle === 'string' && !rule.soloDuracion) copy.detalle = rule.detalle;
+        if (typeof rule.tecnica === 'string' && !rule.soloDuracion) copy.tecnica = rule.tecnica;
+        if (typeof rule.destino === 'string' && !rule.soloDuracion) copy.destino = rule.destino;
+        if (typeof rule.categoria === 'string' && !rule.soloDuracion) copy.categoria = rule.categoria;
         return copy;
       });
     }
@@ -463,10 +473,12 @@
       }
     }
 
-    function propagarBloqueAFuturos(item, incluirSpots = false) {
-      if (!item) return;
-      const key = claveBloqueEstable(item);
-      if (!key) return;
+    function propagarBloqueAFuturos(item, incluirSpots = false, aplicarATodasConMismoNombre = true) {
+      if (!item) return 0;
+      const keyExact = claveBloqueEstable(item);
+      const keyNombre = clavePorNombre(item.accion);
+      const normAccion = normalizarNombreAccion(item.accion);
+
       const entry = {
         duracion: item.duracion || '',
         detalle: item.detalle || '',
@@ -478,11 +490,36 @@
       };
       if (incluirSpots && Array.isArray(item.spotsList)) {
         entry.spotsList = JSON.parse(JSON.stringify(item.spotsList));
-      } else if (Array.isArray(item.spotsList) && plantillaFuturos[key]?.spotsList) {
+      } else if (Array.isArray(item.spotsList) && (plantillaFuturos[keyExact]?.spotsList || plantillaFuturos[keyNombre]?.spotsList)) {
         entry.spotsList = JSON.parse(JSON.stringify(item.spotsList));
       }
-      plantillaFuturos[key] = entry;
+      if (keyExact) plantillaFuturos[keyExact] = entry;
+
+      let modificadasEnActual = 0;
+      if (aplicarATodasConMismoNombre && normAccion) {
+        plantillaFuturos[keyNombre] = {
+          duracion: item.duracion || '',
+          soloDuracion: true,
+          ...(entry.spotsList ? { spotsList: JSON.parse(JSON.stringify(entry.spotsList)) } : {}),
+          updatedFromMatch: state.fecha || '',
+          updatedAt: Date.now()
+        };
+
+        state.items.forEach(otro => {
+          if (otro.id === item.id) return;
+          if (normalizarNombreAccion(otro.accion) === normAccion) {
+            otro.duracion = item.duracion || '';
+            if (incluirSpots && Array.isArray(item.spotsList)) {
+              otro.spotsList = JSON.parse(JSON.stringify(item.spotsList));
+              otro.detalle = item.detalle;
+            }
+            modificadasEnActual++;
+          }
+        });
+      }
+
       guardarPlantillaFuturos();
+      return modificadasEnActual;
     }
 
     function cargarCalendarioCasa() {
@@ -1189,8 +1226,12 @@
       }
 
       if (propagar && targetItem) {
-        propagarBloqueAFuturos(targetItem, false);
-        mostrarToast('✓ Guardado y propagado a futuros partidos sin jugar.');
+        const n = propagarBloqueAFuturos(targetItem, false, true);
+        if (n > 0) {
+          mostrarToast(`✓ Guardado, aplicado a ${n} línea(s) más con el mismo nombre y a futuros partidos.`);
+        } else {
+          mostrarToast('✓ Guardado y propagado a futuros partidos sin jugar.');
+        }
       }
 
       SECCIONES_CONFIG.forEach(s => { state.collapsedSections[s.id] = s.id !== seccion; });
@@ -1239,8 +1280,12 @@
         it.duracion = formatDurationHuman(totalSec);
         it.detalle = `${tempSpots.length} spots encadenados (${it.duracion}). Clic para desplegar orden y tiempos.`;
         if (propagar) {
-          propagarBloqueAFuturos(it, true);
-          mostrarToast('✓ Bloque de spots guardado y propagado a futuros partidos.');
+          const n = propagarBloqueAFuturos(it, true, true);
+          if (n > 0) {
+            mostrarToast(`✓ Bloque de spots guardado, aplicado a ${n} bloque(s) igual(es) y a futuros partidos.`);
+          } else {
+            mostrarToast('✓ Bloque de spots guardado y propagado a futuros partidos.');
+          }
         }
       }
       guardarEstado();
