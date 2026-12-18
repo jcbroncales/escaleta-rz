@@ -1,0 +1,2534 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Escaleta Videomarcador · Real Zaragoza vs Gimnàstic de Tarragona</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #080C14;
+      color: #F1F5F9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes pulse-live {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
+    }
+    .row-live {
+      animation: pulse-live 2.2s infinite;
+    }
+    @keyframes warn-blink {
+      0%, 100% {
+        background-color: rgba(127, 29, 29, 0.55);
+        border-color: rgba(248, 113, 113, 0.95);
+        box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
+      }
+      50% {
+        background-color: rgba(15, 23, 42, 0.92);
+        border-color: rgba(248, 113, 113, 0.35);
+        box-shadow: none;
+      }
+    }
+    .row-overdue-blink {
+      animation: warn-blink 1.1s infinite;
+    }
+    .tminus-overdue-blink {
+      animation: warn-blink 1.1s infinite;
+    }
+    .drag-over-top {
+      border-top: 3px solid #38BDF8 !important;
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #080C14; }
+    ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-blue-600 selection:text-white">
+
+  <!-- CABECERA FIJA COMPACTA -->
+  <header class="sticky top-0 z-40 bg-[#0D1320]/95 backdrop-blur-md border-b border-slate-800 shadow-2xl">
+    <div class="max-w-[1440px] mx-auto px-2.5 sm:px-4 py-2">
+
+      <!-- FILA 1: IDENTIDAD, PARTIDO, COMPETICIÓN, KICKOFF Y ACCIONES -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-blue-900 border border-blue-400/30 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+              <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[9px] font-black uppercase tracking-wider text-blue-400 bg-blue-950/90 border border-blue-800/60 px-1.5 py-0.5 rounded">ESCALETA VIDEOMARCADOR</span>
+              <span id="badge-reloj-estado" class="text-[9px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/90 border border-emerald-800/60 px-1.5 py-0.5 rounded">● TIEMPO REAL</span>
+              <span id="badge-cloud-sync" class="text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-900 border border-slate-700 px-1.5 py-0.5 rounded">☁ LOCAL</span>
+            </div>
+            <h1 class="text-sm sm:text-base font-black tracking-tight text-white truncate">
+              REAL ZARAGOZA <span class="text-blue-400">vs</span> <span id="header-rival" class="uppercase">HÉRCULES DE ALICANTE CF</span>
+              <span class="text-[11px] font-semibold text-slate-400 ml-1.5 hidden sm:inline">· <span id="header-competicion">1ª RFEF</span></span>
+            </h1>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <!-- SELECTOR AUTOMÁTICO DE PARTIDOS EN CASA (AMPLIADO) -->
+          <div class="bg-blue-950/70 border border-blue-600/60 rounded-lg px-2.5 py-1 flex items-center gap-2">
+            <span class="text-[9px] font-black uppercase text-blue-300 shrink-0">📅 Jornada Casa</span>
+            <select id="sel-partido-casa" class="bg-transparent text-xs font-bold text-white min-w-[260px] sm:min-w-[380px] md:min-w-[440px] max-w-full focus:outline-none cursor-pointer">
+            </select>
+            <button id="btn-editar-calendario" type="button" onclick="abrirModalCalendario()" title="Editar rival, fecha, hora o competición de los partidos" class="text-[11px] font-black text-amber-300 hover:text-amber-200 px-1.5 py-0.5 rounded bg-slate-900/70 border border-amber-500/40 shrink-0">
+              ✎
+            </button>
+            <button id="btn-guardar-partido-cal" type="button" title="Añadir/Actualizar partido actual en el calendario local" class="text-[10px] font-black text-emerald-300 hover:text-emerald-200 px-1 shrink-0">
+              +Cal
+            </button>
+          </div>
+
+          <!-- Inputs ocultos para mantener compatibilidad interna con la lógica de estado -->
+          <input id="inp-rival" type="hidden" value="Hércules de Alicante CF">
+          <input id="inp-competicion" type="hidden" value="1ª RFEF">
+          <input id="inp-fecha" type="hidden" value="2026-12-19">
+          <input id="inp-kickoff" type="hidden" value="16:30">
+
+          <button id="btn-simular" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200 transition flex items-center gap-1" title="Probar cuenta atrás">
+            <span>⏱</span><span id="txt-simular" class="hidden sm:inline">Simular</span>
+          </button>
+          <button id="btn-monitor-aire" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/60 text-[11px] font-black text-slate-950 transition flex items-center gap-1 shadow-md" title="Abrir ventana Monitor en el Aire (estilo AbleSet)">
+            <span>🖥</span><span class="hidden sm:inline">Monitor Aire</span>
+          </button>
+          <button id="btn-fullscreen-main" type="button" onclick="togglePantallaCompleta(document, 'btn-fullscreen-main', 'txt-fullscreen-main')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200 transition flex items-center gap-1" title="Alternar Pantalla Completa / Vista Inicial">
+            <span>⛶</span><span id="txt-fullscreen-main" class="hidden sm:inline">Pantalla Completa</span>
+          </button>
+          <button id="btn-guardar-copia" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800/80 border border-emerald-600/70 text-[11px] font-bold text-emerald-200 transition flex items-center gap-1" title="Guardar cambios en el archivo o generar nueva copia HTML">
+            <span>💾</span><span class="hidden sm:inline">Guardar / Copia</span>
+          </button>
+          <button id="btn-add-fila" type="button" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-[11px] font-bold text-white transition flex items-center gap-1">
+            <span>+ Línea</span>
+          </button>
+          <button id="btn-reset" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-800/70 text-[11px] font-bold text-rose-300 transition" title="Restaurar escaleta base">
+            ↺
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL SIMULACIÓN -->
+      <div id="panel-sim" class="hidden mt-1.5 p-2 rounded-lg bg-amber-950/40 border border-amber-700/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="text-amber-200 font-semibold">Simular momento del partido:</span>
+        <div class="flex flex-wrap gap-1">
+          <button onclick="simularOffset(-120*60)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-200 border border-slate-600">-02:00h Arranque</button>
+          <button onclick="simularOffset(-30*60)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-200 border border-slate-600">-30m OBS/Bienv.</button>
+          <button onclick="simularOffset(-9*60)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-200 border border-slate-600">-09m Pre-Alineac.</button>
+          <button onclick="simularOffset(-2*60)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-200 border border-slate-600">-02m Himno</button>
+          <button onclick="simularOffset(45*60)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-200 border border-slate-600">+45m Descanso</button>
+          <button onclick="simularOffset(105*60)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-200 border border-slate-600">+105m Postpartido</button>
+        </div>
+      </div>
+
+      <!-- FILA 2: RELOJES COMPACTOS + PREVIO / EN EL AIRE AMPLIOS + SALIDAS PGM / MIX 3 / MIX 4 -->
+      <div class="flex items-stretch gap-1.5 pt-2 overflow-x-auto pb-0.5">
+
+        <!-- 1. HORA ACTUAL -->
+        <div class="w-[104px] sm:w-[118px] shrink-0 bg-[#060911] border border-slate-800 rounded-lg px-2 py-1 flex flex-col justify-center">
+          <span class="text-[8px] font-bold uppercase tracking-wider text-slate-400">Hora Actual</span>
+          <div id="clock-now" class="font-mono text-sm sm:text-base font-black text-white leading-tight mt-0.5 tabular-nums whitespace-nowrap">--:--:--</div>
+        </div>
+
+        <!-- 2. T-MINUS -->
+        <div id="box-tminus" class="w-[116px] sm:w-[134px] shrink-0 bg-[#060911] border border-slate-800 rounded-lg px-2 py-1 flex flex-col justify-center transition-colors">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[8px] font-bold uppercase tracking-wider text-slate-400">T-Minus</span>
+            <span id="clock-fase" class="text-[8px] font-black uppercase text-blue-400">PREVIA</span>
+          </div>
+          <div id="clock-tminus" class="font-mono text-sm sm:text-base font-black text-amber-400 leading-tight mt-0.5 tabular-nums whitespace-nowrap">-00:00:00</div>
+        </div>
+
+        <!-- 3. PREVIO / SIGUIENTE -->
+        <div class="flex-1 min-w-[155px] bg-amber-950/35 border border-amber-600/50 rounded-lg px-2.5 py-1 flex flex-col justify-center">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[8px] font-black uppercase tracking-wider text-amber-400">▶ Previo / Siguiente</span>
+            <span id="next-hora" class="font-mono text-[9px] font-bold text-amber-200">--:--:--</span>
+          </div>
+          <div id="next-titulo" class="text-xs font-extrabold text-white truncate mt-0.5">Arranque Técnico</div>
+        </div>
+
+        <!-- 4. EN EL AIRE -->
+        <div class="flex-1 min-w-[155px] bg-emerald-950/35 border border-emerald-600/50 rounded-lg px-2.5 py-1 flex flex-col justify-center">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[8px] font-black uppercase tracking-wider text-emerald-400">● En el Aire</span>
+            <span id="live-clip-timer" class="font-mono text-[9px] font-black text-emerald-300"></span>
+          </div>
+          <div id="live-titulo" class="text-xs font-extrabold text-white truncate mt-0.5">En espera de inicio</div>
+        </div>
+
+        <!-- 5. PGM -->
+        <div class="w-[105px] sm:w-[125px] shrink-0 bg-blue-950/35 border border-blue-800/60 rounded-lg px-2 py-1 flex flex-col justify-center">
+          <span class="text-[8px] font-black uppercase tracking-wider text-blue-300">PGM · Marcador</span>
+          <div id="out-pgm" class="text-[10px] sm:text-[11px] font-bold text-white truncate mt-0.5">En espera</div>
+        </div>
+
+        <!-- 6. MIX 3 -->
+        <div class="w-[105px] sm:w-[125px] shrink-0 bg-teal-950/35 border border-teal-800/60 rounded-lg px-2 py-1 flex flex-col justify-center">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[8px] font-black uppercase tracking-wider text-teal-300">MIX 3 · Hosp.</span>
+            <span class="text-[8px] font-mono text-teal-300">CTRL+1/2</span>
+          </div>
+          <div id="out-mix3" class="text-[10px] sm:text-[11px] font-bold text-white truncate mt-0.5">GFX 1 Base + AUX</div>
+        </div>
+
+        <!-- 7. MIX 4 -->
+        <div class="w-[105px] sm:w-[125px] shrink-0 bg-purple-950/35 border border-purple-800/60 rounded-lg px-2 py-1 flex flex-col justify-center">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[8px] font-black uppercase tracking-wider text-purple-300">MIX 4 · Prensa</span>
+            <span class="text-[8px] font-mono text-purple-300">ALT+1/2</span>
+          </div>
+          <div id="out-mix4" class="text-[10px] sm:text-[11px] font-bold text-white truncate mt-0.5">GFX 2 Base + MULTI</div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL: BLOQUES EN ACORDEÓN -->
+  <main class="max-w-[1440px] w-full mx-auto px-2.5 sm:px-4 py-3 flex-1">
+    <div id="contenedor-bloques" class="space-y-3 pb-16"></div>
+  </main>
+
+  <!-- MODAL AÑADIR / EDITAR LÍNEA -->
+  <div id="modal-fila" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0F172A] border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="modal-fila-titulo" class="text-base font-black text-white">Editar Línea de Escaleta</h2>
+        <button type="button" onclick="cerrarModalFila()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+
+      <input type="hidden" id="edit-id">
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Bloque</label>
+            <select id="edit-seccion" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+              <option value="PREVIA">1. Previa</option>
+              <option value="PRIMERA_PARTE">2. Primera Parte</option>
+              <option value="DESCANSO">3. Descanso</option>
+              <option value="SEGUNDA_PARTE">4. Segunda Parte</option>
+              <option value="POSTPARTIDO">5. Postpartido</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Canal / Salida</label>
+            <select id="edit-destino" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+              <option value="PGM">PGM (Videomarcador)</option>
+              <option value="MIX3">MIX 3 (Hospitality)</option>
+              <option value="MIX4">MIX 4 (Prensa)</option>
+            </select>
+          </div>
+
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tipo / Color</label>
+            <select id="edit-categoria" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+              <option value="PUBLICIDAD">Publicidad (Spots/Carrusel)</option>
+              <option value="PROMO">Promo / Patrocinio</option>
+              <option value="VTR_SPEAKER">VTR / Speaker / Alineac.</option>
+              <option value="HIMNO">Himno / Bandera</option>
+              <option value="MIX">MIX 3 / MIX 4 (Verde)</option>
+              <option value="OBS_ALERT">Alerta OBS / Stream (Fucsia)</option>
+              <option value="TECNICO">PGM / CG / Técnico</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min. respecto K</label>
+            <input id="edit-offset-min" type="number" step="0.1" placeholder="Ej. -15 (antes) / 45 (desc)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-white focus:outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Duración (mm:ss)</label>
+            <input id="edit-duracion" type="text" placeholder="Ej. 02:08 o LOOP" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-white focus:outline-none focus:border-blue-500">
+          </div>
+          <div class="flex items-end pb-1">
+            <label class="flex items-center gap-2 text-xs font-bold text-amber-300 cursor-pointer select-none">
+              <input id="edit-hito-fijo" type="checkbox" class="w-4 h-4 rounded accent-amber-500">
+              <span>🔒 Hito fijo</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Acción Principal (en negrita)</label>
+          <input id="edit-accion" type="text" placeholder="Ej. VERSUS / Bl. Spot / Carrusel Patro. PRINCIPALES" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Detalle / Descripción</label>
+          <input id="edit-detalle" type="text" placeholder="Instrucción operativa..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Notas Técnicas / Audio / Macros</label>
+          <input id="edit-tecnica" type="text" placeholder="Ej. Audio: Música Speaker | CG: Fijo" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-blue-500">
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-slate-800">
+        <button type="button" onclick="cerrarModalFila()" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Cancelar</button>
+        <button type="button" onclick="guardarModalFila()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white">Guardar Cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR BLOQUE DE SPOTS -->
+  <div id="modal-spots" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0F172A] border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h2 id="modal-spots-titulo" class="text-base font-black text-white">Editar Orden y Tiempos de Spots</h2>
+        <button type="button" onclick="cerrarModalSpots()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-400 mb-3">La duración total del bloque se recalculará automáticamente al guardar.</p>
+      <input type="hidden" id="spots-edit-id">
+      <div id="lista-spots-editor" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+      <button type="button" onclick="agregarSpotEditor()" class="mt-2.5 w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-blue-300">
+        + Añadir Spot al bloque
+      </button>
+      <div class="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-800">
+        <button type="button" onclick="cerrarModalSpots()" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Cancelar</button>
+        <button type="button" onclick="guardarModalSpots()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Guardar Bloque Spots</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMACIÓN RESET -->
+  <div id="modal-reset" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0F172A] border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <h2 class="text-base font-black text-white mb-1">¿Restaurar Escaleta Base?</h2>
+      <p class="text-xs text-slate-400 mb-4">Se limpiarán los estados lanzados y se volverá a la estructura base de Realización.</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('modal-reset').classList.add('hidden')" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Cancelar</button>
+        <button type="button" onclick="confirmarReset()" class="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white">Sí, restaurar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR CALENDARIO DE PARTIDOS EN CASA -->
+  <div id="modal-calendario" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0F172A] border border-slate-700 rounded-2xl max-w-3xl w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-black text-white">📅 Editar Calendario de Partidos en Casa</h2>
+        <button type="button" onclick="cerrarModalCalendario()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-400 mb-3">Modifica fecha, hora, rival o competición de cualquier encuentro. Pulsa <b>Guardar Calendario</b> para actualizar el desplegable.</p>
+      <div id="lista-calendario-editor" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+      <button type="button" onclick="agregarPartidoEditor()" class="mt-3 w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-blue-300">
+        + Añadir nuevo partido al desplegable
+      </button>
+      <div class="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-800">
+        <button type="button" onclick="cerrarModalCalendario()" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Cancelar</button>
+        <button type="button" onclick="guardarModalCalendario()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">Guardar Calendario</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST INFORMATIVO DISCRETO -->
+  <div id="toast-msg" class="hidden fixed bottom-4 right-4 z-50 bg-slate-900 border border-blue-500/60 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-2xl"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURACIÓN DE BLOQUES Y ESCALETA BASE REAL ZARAGOZA
+    // =========================================================================
+    const SECCIONES_CONFIG = [
+      { id: 'PREVIA', titulo: '1. Previa', rango: '-02:00h a 00:00' },
+      { id: 'PRIMERA_PARTE', titulo: '2. Primera Parte', rango: '00:00 a 45:00' },
+      { id: 'DESCANSO', titulo: '3. Descanso', rango: '45:00 a 60:00' },
+      { id: 'SEGUNDA_PARTE', titulo: '4. Segunda Parte', rango: '60:00 a 105:00' },
+      { id: 'POSTPARTIDO', titulo: '5. Postpartido', rango: '+105:00 en adelante' }
+    ];
+
+    const ESCALETA_INICIAL = [
+      {
+        id: 'pre-120',
+        seccion: 'PREVIA',
+        offsetSec: -120 * 60,
+        refSec: -120 * 60,
+        tRelativoTexto: '-02:00:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'MIX3',
+        categoria: 'MIX',
+        accion: 'ARRANQUE TÉCNICO · CARTELAS BASE HOSPITALITY Y PRENSA',
+        detalle: 'MIX 3 (Hospitality): Cartela BASE desde GFX 1 + AUX (Ambiente). MIX 4 (Prensa): Cartela PRENSA desde GFX 2 + MULTI.',
+        tecnica: 'Salidas simultáneas MIX 3 (CTRL+1) y MIX 4 (ALT+1)'
+      },
+      {
+        id: 'pre-090',
+        seccion: 'PREVIA',
+        offsetSec: -90 * 60,
+        refSec: -90 * 60,
+        tRelativoTexto: '-01:30:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'TECNICO',
+        accion: 'APERTURA OPERATIVA VIDEOMARCADOR',
+        detalle: 'Encendido y comprobación de señal principal PGM en videomarcador + prueba de megafonía.',
+        tecnica: 'PGM Activo · Audio: Música Speaker'
+      },
+      {
+        id: 'pre-060',
+        seccion: 'PREVIA',
+        offsetSec: -60 * 60,
+        refSec: -60 * 60,
+        tRelativoTexto: '-01:00:00',
+        duracion: 'LOOP',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'VERSUS',
+        detalle: 'Apertura de puertas y calentamiento: Real Zaragoza vs {RIVAL} en bucle continuo.',
+        tecnica: 'TriCaster LOOP · Audio: Música Speaker'
+      },
+      {
+        id: 'pre-045',
+        seccion: 'PREVIA',
+        offsetSec: -45 * 60,
+        refSec: -45 * 60,
+        tRelativoTexto: '-00:45:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'MIX4',
+        categoria: 'MIX',
+        accion: 'SEÑAL TV vMix Call → MIX 4 (PRENSA)',
+        detalle: 'Conmutar salida MIX 4 Prensa a señal de TV vía vMix Call con audio MULTIPROPÓSITO.',
+        tecnica: 'Macro TriCaster: ALT+2'
+      },
+      {
+        id: 'pre-040',
+        seccion: 'PREVIA',
+        offsetSec: -40 * 60,
+        refSec: -40 * 60,
+        tRelativoTexto: '-00:40:00',
+        duracion: '02:08',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'PUBLICIDAD',
+        accion: 'BLOQUE SPOT 1',
+        detalle: '7 spots encadenados (02:08). Clic para desplegar orden y tiempos.',
+        tecnica: 'Audio: TriCaster (Spots) · Al acabar: VERSUS LOOP',
+        spotsList: [
+          { nombre: 'Spot Criollo', duracion: '13 seg' },
+          { nombre: 'Spot Alimentos de Aragón', duracion: '20 seg' },
+          { nombre: 'Spot Adidas', duracion: '15 seg' },
+          { nombre: 'Spot Caravan', duracion: '20 seg' },
+          { nombre: 'Spot Ambar', duracion: '10 seg' },
+          { nombre: 'Spot Balay', duracion: '30 seg' },
+          { nombre: 'Spot Océano Atlántico', duracion: '20 seg' }
+        ]
+      },
+      {
+        id: 'pre-035',
+        seccion: 'PREVIA',
+        offsetSec: -35 * 60,
+        refSec: -35 * 60,
+        tRelativoTexto: '-00:35:00',
+        duracion: '00:40',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'PROMO',
+        accion: 'CARRUSEL PATRO. SECUNDARIOS',
+        detalle: 'Pase de carrusel de patrocinadores secundarios en videomarcador.',
+        tecnica: 'Audio: Música Speaker · Al acabar: VERSUS LOOP'
+      },
+      {
+        id: 'pre-030-obs',
+        seccion: 'PREVIA',
+        offsetSec: -30 * 60,
+        refSec: -30 * 60,
+        tRelativoTexto: '-00:30:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'MIX3',
+        categoria: 'OBS_ALERT',
+        accion: 'DAR A EMITIR OBS (PC MULTIPROPÓSITO)',
+        detalle: 'Iniciar emisión en OBS en el PC de Multipropósito a 30 minutos del partido.',
+        tecnica: 'PC Multipropósito · OBS Studio -> Iniciar Transmisión'
+      },
+      {
+        id: 'pre-030',
+        seccion: 'PREVIA',
+        offsetSec: -30 * 60,
+        refSec: -30 * 60,
+        tRelativoTexto: '-00:30:00',
+        duracion: '01:30',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'VTR BIENVENIDA + AMAZON RECRUITMENT',
+        detalle: 'Intervención del Speaker apoyada con VTR Bienvenida y promo Amazon Recruitment.',
+        tecnica: 'Audio y Música Speaker'
+      },
+      {
+        id: 'pre-028-30',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -(28 * 60 + 30),
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '00:30',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'MENSAJE DE BUENA CONDUCTA',
+        detalle: 'Texto de buena conducta en videomarcador leído simultáneamente por el speaker.',
+        tecnica: 'CG Texto · Locución Speaker (00:30)'
+      },
+      {
+        id: 'pre-025',
+        seccion: 'PREVIA',
+        offsetSec: -25 * 60,
+        refSec: -25 * 60,
+        tRelativoTexto: '-00:25:00',
+        duracion: '03:00',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'PROMO',
+        accion: 'CARRUSEL PATRO. PRINCIPALES',
+        detalle: 'Pase completo de patrocinadores principales (3 minutos).',
+        tecnica: 'Audio: Música Speaker · Al acabar: VERSUS LOOP'
+      },
+      {
+        id: 'pre-019',
+        seccion: 'PREVIA',
+        offsetSec: -19 * 60,
+        refSec: -19 * 60,
+        tRelativoTexto: '-00:19:00',
+        duracion: '00:40',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'PROMO',
+        accion: 'CARRUSEL PATRO. SECUNDARIOS',
+        detalle: 'Pase de 40 segundos previo al segundo bloque de spots.',
+        tecnica: 'Audio: Música Speaker'
+      },
+      {
+        id: 'pre-018-20',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -(18 * 60 + 20),
+        tRelativoTexto: 'PEGADO',
+        duracion: '01:55',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'PUBLICIDAD',
+        accion: 'BLOQUE SPOT 2',
+        detalle: '6 spots encadenados (01:55). Clic para desplegar orden y tiempos.',
+        tecnica: 'Audio: TriCaster (Spots)',
+        spotsList: [
+          { nombre: 'Spot Océano Atlántico', duracion: '20 seg' },
+          { nombre: 'Spot Alimentos de Aragón', duracion: '20 seg' },
+          { nombre: 'Spot Adidas', duracion: '15 seg' },
+          { nombre: 'Spot Ambar', duracion: '10 seg' },
+          { nombre: 'Spot Caravan', duracion: '20 seg' },
+          { nombre: 'Spot Balay', duracion: '30 seg' }
+        ]
+      },
+      {
+        id: 'pre-016-25',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -(16 * 60 + 25),
+        tRelativoTexto: 'PEGADO',
+        duracion: '03:00',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'PROMO',
+        accion: 'CARRUSEL PATRO. PRINCIPALES',
+        detalle: 'Pase de 3 minutos encadenado tras Bloque Spot 2.',
+        tecnica: 'Audio: Música Speaker'
+      },
+      {
+        id: 'pre-013-vs',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -13 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: 'LOOP',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'VERSUS',
+        detalle: 'Vuelta a VERSUS en bucle hasta dar paso a la Promo Amazon.',
+        tecnica: 'TriCaster LOOP · Audio: Música Speaker'
+      },
+      {
+        id: 'pre-011-amazon',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -11 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'PROMO',
+        accion: 'PROMO AMAZON',
+        detalle: 'Cartela fija de Amazon en videomarcador acompañada de locución del speaker.',
+        tecnica: 'CG / Cartela Fija · Locución Speaker'
+      },
+      {
+        id: 'pre-010-conducta',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -10 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '00:30',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'MENSAJE DE BUENA CONDUCTA',
+        detalle: 'Segundo pase de texto de buena conducta en videomarcador leído por el speaker.',
+        tecnica: 'CG Texto · Locución Speaker (00:30)'
+      },
+      {
+        id: 'pre-009-vs',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -9 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '00:10',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'VERSUS',
+        detalle: 'Cortinilla de 10 segundos antes de lanzar las alineaciones.',
+        tecnica: 'TriCaster · Audio: Música Speaker'
+      },
+      {
+        id: 'pre-008',
+        seccion: 'PREVIA',
+        offsetSec: -8 * 60,
+        refSec: -8 * 60,
+        tRelativoTexto: '-00:08:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'ALINEACIÓN {RIVAL}',
+        detalle: 'Cartela fija desde CG con transición de entrada en videomarcador.',
+        tecnica: 'CG: Alineación Visitante · Audio y Música Speaker'
+      },
+      {
+        id: 'pre-007',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -7 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'ALINEACIÓN ÁRBITROS',
+        detalle: 'Cartela fija equipo arbitral desde CG con transición de entrada.',
+        tecnica: 'CG: Árbitros · Audio y Música Speaker'
+      },
+      {
+        id: 'pre-006-bandera',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -6 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: 'LOOP',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'HIMNO',
+        accion: 'LOOP BANDERA',
+        detalle: 'Transición escudo RZ para limpiar CG y lanzamiento de loop de bandera.',
+        tecnica: 'TriCaster DDR2 (LOOP) · Audio y Música Speaker'
+      },
+      {
+        id: 'pre-005-titulares',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -(5 * 60 + 30),
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'TITULARES RZ',
+        detalle: 'Presentación de titulares y entrenador del Real Zaragoza.',
+        tecnica: 'TriCaster DDR1 · Audio y Música Speaker'
+      },
+      {
+        id: 'pre-005-mix3',
+        seccion: 'PREVIA',
+        offsetSec: -5 * 60,
+        refSec: -5 * 60,
+        tRelativoTexto: '-00:05:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'MIX3',
+        categoria: 'MIX',
+        accion: 'AVISO 5 MINUTOS → MIX 3 (HOSPITALITY)',
+        detalle: 'Cambiar GFX 1 en Hospitality a cartel de "5 minutos para el inicio".',
+        tecnica: 'GFX 1 Imagen 2 · Audio: AUX (Ambiente)'
+      },
+      {
+        id: 'pre-004-30',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -(4 * 60 + 30),
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'SUPLENTES REAL ZARAGOZA',
+        detalle: 'Cartela fija suplentes RZ desde CG con transición de entrada.',
+        tecnica: 'CG: Suplentes RZ · Audio y Música Speaker'
+      },
+      {
+        id: 'pre-003-30',
+        seccion: 'PREVIA',
+        offsetSec: null,
+        refSec: -(3 * 60 + 30),
+        tRelativoTexto: 'SECUENCIA',
+        duracion: 'LOOP',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'VERSUS',
+        detalle: 'Vuelta a VERSUS en bucle hasta salida de jugadores.',
+        tecnica: 'TriCaster LOOP · Audio: Música Speaker'
+      },
+      {
+        id: 'pre-002',
+        seccion: 'PREVIA',
+        offsetSec: -2 * 60,
+        refSec: -2 * 60,
+        tRelativoTexto: '-00:02:00',
+        duracion: '01:50',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'HIMNO',
+        accion: 'HIMNO DEL REAL ZARAGOZA',
+        detalle: 'Salida de ambos equipos al terreno de juego con el Himno oficial.',
+        tecnica: 'Audio: TriCaster (Himno Oficial)'
+      },
+      {
+        id: 'pre-001',
+        seccion: 'PREVIA',
+        offsetSec: -1 * 60,
+        refSec: -1 * 60,
+        tRelativoTexto: '-00:01:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'MIX3',
+        categoria: 'MIX',
+        accion: 'SEÑAL TV vMix Call → MIX 3 (HOSPITALITY)',
+        detalle: 'Quitar aviso 5 min en GFX 1 y conmutar MIX 3 Hospitality a señal TV (vMix Call).',
+        tecnica: 'Macro TriCaster: CTRL+2 · Audio: MULTIPROPÓSITO'
+      },
+      {
+        id: 'p1-000',
+        seccion: 'PRIMERA_PARTE',
+        offsetSec: 0,
+        refSec: 0,
+        tRelativoTexto: '00:00:00',
+        duracion: '45:00',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'TECNICO',
+        accion: 'INICIO 1ª PARTE · MARCADOR Y CRONO EN JUEGO',
+        detalle: 'Pitido inicial. Videomarcador en modo partido; MIX 3 y MIX 4 en señal TV.',
+        tecnica: 'CG Marcador Partido · MIX 3/4 en vMix Call'
+      },
+      {
+        id: 'des-000',
+        seccion: 'DESCANSO',
+        offsetSec: 45 * 60,
+        refSec: 45 * 60,
+        tRelativoTexto: '+00:45:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'TECNICO',
+        accion: 'DESCANSO · MARCADOR PARCIAL / VERSUS',
+        detalle: 'Final de la primera mitad. Mantener marcador parcial o grafismo de descanso.',
+        tecnica: 'PGM · Audio: Música Speaker'
+      },
+      {
+        id: 'des-001',
+        seccion: 'DESCANSO',
+        offsetSec: null,
+        refSec: 46 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '02:08',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'PUBLICIDAD',
+        accion: 'BLOQUE SPOT DESCANSO',
+        detalle: 'Bloque comercial de descanso. Clic para desplegar spots.',
+        tecnica: 'Audio: TriCaster (Spots)',
+        spotsList: [
+          { nombre: 'Spot Criollo', duracion: '13 seg' },
+          { nombre: 'Spot Alimentos de Aragón', duracion: '20 seg' },
+          { nombre: 'Spot Adidas', duracion: '15 seg' },
+          { nombre: 'Spot Caravan', duracion: '20 seg' },
+          { nombre: 'Spot Ambar', duracion: '10 seg' },
+          { nombre: 'Spot Balay', duracion: '30 seg' },
+          { nombre: 'Spot Océano Atlántico', duracion: '20 seg' }
+        ]
+      },
+      {
+        id: 'des-002',
+        seccion: 'DESCANSO',
+        offsetSec: null,
+        refSec: 49 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '03:00',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'PROMO',
+        accion: 'CARRUSEL PATRO. PRINCIPALES',
+        detalle: 'Pase de patrocinadores principales durante el descanso.',
+        tecnica: 'Audio: Música Speaker'
+      },
+      {
+        id: 'des-003-conducta',
+        seccion: 'DESCANSO',
+        offsetSec: null,
+        refSec: 52 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '00:30',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'VTR_SPEAKER',
+        accion: 'MENSAJE DE BUENA CONDUCTA',
+        detalle: 'Texto de buena conducta en videomarcador leído por el speaker.',
+        tecnica: 'CG Texto · Locución Speaker (00:30)'
+      },
+      {
+        id: 'des-004-amazon',
+        seccion: 'DESCANSO',
+        offsetSec: null,
+        refSec: 53 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'PGM',
+        categoria: 'PROMO',
+        accion: 'PROMO AMAZON',
+        detalle: 'Cartela fija de Amazon en videomarcador acompañada de locución del speaker.',
+        tecnica: 'CG / Cartela Fija · Locución Speaker'
+      },
+      {
+        id: 'p2-000',
+        seccion: 'SEGUNDA_PARTE',
+        offsetSec: 60 * 60,
+        refSec: 60 * 60,
+        tRelativoTexto: '+01:00:00',
+        duracion: '45:00',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'TECNICO',
+        accion: 'INICIO 2ª PARTE · MARCADOR Y CRONO EN JUEGO',
+        detalle: 'Reanudación del encuentro. Videomarcador en modo partido.',
+        tecnica: 'CG Marcador Partido · Audio: Ambiente'
+      },
+      {
+        id: 'post-000',
+        seccion: 'POSTPARTIDO',
+        offsetSec: 105 * 60,
+        refSec: 105 * 60,
+        tRelativoTexto: '+01:45:00',
+        duracion: '',
+        esHitoFijo: true,
+        locked: true,
+        destino: 'PGM',
+        categoria: 'HIMNO',
+        accion: 'MARCADOR CG O LOOP BANDERA',
+        detalle: 'Final del encuentro: marcador final o loop de bandera mientras suena el himno por speaker.',
+        tecnica: 'CG Marcador Final / DDR2 · Himno lanzado por Speaker'
+      },
+      {
+        id: 'post-001',
+        seccion: 'POSTPARTIDO',
+        offsetSec: null,
+        refSec: 108 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'MIX3',
+        categoria: 'MIX',
+        accion: 'VOLVER A CARTELA BASE → MIX 3 (HOSPITALITY)',
+        detalle: 'Conmutar MIX 3 Hospitality de señal TV a Cartela BASE (GFX 1).',
+        tecnica: 'Macro TriCaster: CTRL+1 · Audio: AUX'
+      },
+      {
+        id: 'post-002',
+        seccion: 'POSTPARTIDO',
+        offsetSec: null,
+        refSec: 110 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'MIX4',
+        categoria: 'MIX',
+        accion: 'VOLVER A CARTELA PRENSA → MIX 4 (PRENSA)',
+        detalle: 'Conmutar MIX 4 Prensa de señal TV a Cartela PRENSA (GFX 2) / Rueda de prensa.',
+        tecnica: 'Macro TriCaster: ALT+1 · Audio: MULTI'
+      },
+      {
+        id: 'post-003-obs',
+        seccion: 'POSTPARTIDO',
+        offsetSec: null,
+        refSec: 112 * 60,
+        tRelativoTexto: 'SECUENCIA',
+        duracion: '',
+        esHitoFijo: false,
+        locked: false,
+        destino: 'MIX3',
+        categoria: 'OBS_ALERT',
+        accion: 'PARAR DE EMITIR OBS (PC MULTIPROPÓSITO)',
+        detalle: 'Detener transmisión en OBS en el PC de Multipropósito al finalizar el postpartido.',
+        tecnica: 'PC Multipropósito · OBS Studio -> Detener Transmisión'
+      }
+    ];
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL, CALENDARIO LOCAL Y PERSISTENCIA
+    // =========================================================================
+    const STORAGE_KEY = 'rz_escaleta_auto_calendario_v1';
+    const CALENDARIO_STORAGE_KEY = 'rz_calendario_casa_v1';
+
+    const CALENDARIO_CASA_BASE = [
+      { id: 'rz-aguilas', rival: 'Águilas FC', competicion: '1ª RFEF', fecha: '2026-12-07', kickoff: '20:30' },
+      { id: 'rz-barcelona', rival: 'FC Barcelona', competicion: 'Copa del Rey', fecha: '2026-12-15', kickoff: '21:00' },
+      { id: 'rz-hercules', rival: 'Hércules de Alicante CF', competicion: '1ª RFEF', fecha: '2026-12-19', kickoff: '16:30' },
+      { id: 'rz-sant-andreu', rival: 'UE Sant Andreu', competicion: '1ª RFEF', fecha: '2027-01-10', kickoff: '17:00' },
+      { id: 'rz-murcia', rival: 'Real Murcia CF', competicion: '1ª RFEF', fecha: '2027-01-17', kickoff: '17:00' },
+      { id: 'rz-torremolinos', rival: 'Juventud de Torremolinos CF', competicion: '1ª RFEF', fecha: '2027-01-31', kickoff: '17:00' },
+      { id: 'rz-ibiza', rival: 'UD Ibiza', competicion: '1ª RFEF', fecha: '2027-02-14', kickoff: '17:00' },
+      { id: 'rz-castilla', rival: 'Real Madrid Castilla', competicion: '1ª RFEF', fecha: '2027-03-07', kickoff: '17:00' },
+      { id: 'rz-alcorcon', rival: 'AD Alcorcón', competicion: '1ª RFEF', fecha: '2027-03-21', kickoff: '17:00' },
+      { id: 'rz-nastic', rival: 'Gimnàstic de Tarragona', competicion: '1ª RFEF', fecha: '2027-04-04', kickoff: '16:30' }
+    ];
+
+    let calendarioCasa = [];
+
+    function cargarCalendarioCasa() {
+      try {
+        const raw = localStorage.getItem(CALENDARIO_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            calendarioCasa = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      calendarioCasa = JSON.parse(JSON.stringify(CALENDARIO_CASA_BASE));
+    }
+
+    function guardarCalendarioCasa() {
+      try {
+        calendarioCasa.sort((a, b) => (a.fecha + a.kickoff).localeCompare(b.fecha + b.kickoff));
+        localStorage.setItem(CALENDARIO_STORAGE_KEY, JSON.stringify(calendarioCasa));
+      } catch (e) {}
+      if (typeof window.syncCalendarioToCloud === 'function') {
+        window.syncCalendarioToCloud(calendarioCasa);
+      }
+    }
+
+    function obtenerPartidoMasCercano() {
+      if (!calendarioCasa.length) return null;
+      const hoy = new Date();
+      const yyyy = hoy.getFullYear();
+      const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+      const dd = String(hoy.getDate()).padStart(2, '0');
+      const hoyStr = `${yyyy}-${mm}-${dd}`;
+
+      const ordenados = [...calendarioCasa].sort((a, b) =>
+        `${a.fecha || ''} ${a.kickoff || ''}`.localeCompare(`${b.fecha || ''} ${b.kickoff || ''}`)
+      );
+      const proximo = ordenados.find(p => p.fecha >= hoyStr);
+      return proximo || ordenados[ordenados.length - 1];
+    }
+
+    function renderSelectorPartidos(selectedId) {
+      const sel = document.getElementById('sel-partido-casa');
+      if (!sel) return;
+      sel.innerHTML = calendarioCasa.map(p => {
+        const fechaCorta = p.fecha ? p.fecha.slice(5).split('-').reverse().join('/') : '--/--';
+        return `<option value="${p.id}" class="bg-slate-900 text-white">${fechaCorta} · ${p.rival} (${p.competicion} · ${p.kickoff})</option>`;
+      }).join('') + `<option value="__custom__" class="bg-slate-900 text-amber-300">✎ Partido personalizado...</option>`;
+
+      if (selectedId && calendarioCasa.some(p => p.id === selectedId)) {
+        sel.value = selectedId;
+      } else {
+        const match = calendarioCasa.find(p =>
+          p.rival.toLowerCase() === (state.rival || '').toLowerCase() && p.fecha === state.fecha
+        );
+        sel.value = match ? match.id : '__custom__';
+      }
+    }
+
+    function aplicarPartidoCalendario(partido, reiniciarChecks = false) {
+      if (!partido) return;
+      state.rival = partido.rival;
+      state.competicion = partido.competicion;
+      state.fecha = partido.fecha;
+      state.kickoff = partido.kickoff;
+
+      if (reiniciarChecks) {
+        state.completed = {};
+        state.activeClip = null;
+        state.collapsedSections = {
+          PREVIA: false,
+          PRIMERA_PARTE: true,
+          DESCANSO: true,
+          SEGUNDA_PARTE: true,
+          POSTPARTIDO: true
+        };
+      }
+
+      document.getElementById('inp-rival').value = state.rival;
+      document.getElementById('inp-competicion').value = state.competicion;
+      document.getElementById('inp-fecha').value = state.fecha;
+      document.getElementById('inp-kickoff').value = state.kickoff;
+      document.title = `Escaleta Videomarcador · Real Zaragoza vs ${state.rival}`;
+
+      renderSelectorPartidos(partido.id);
+      guardarEstado();
+      renderEscaleta();
+      tickReloj();
+    }
+
+    let state = {
+      rival: 'Hércules de Alicante CF',
+      competicion: '1ª RFEF',
+      fecha: '2026-12-19',
+      kickoff: '16:30',
+      simOffsetSec: null,
+      items: JSON.parse(JSON.stringify(ESCALETA_INICIAL)),
+      completed: {},
+      collapsedSections: {
+        PREVIA: false,
+        PRIMERA_PARTE: true,
+        DESCANSO: true,
+        SEGUNDA_PARTE: true,
+        POSTPARTIDO: true
+      },
+      expandedItems: {},
+      openMenuId: null,
+      activeClip: null
+    };
+
+    function cargarEstado() {
+      cargarCalendarioCasa();
+      const autoPartido = obtenerPartidoMasCercano();
+      const d = new Date();
+      const hoyStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.items) && parsed.items.length > 0) state.items = parsed.items;
+          if (parsed.completed) state.completed = parsed.completed;
+          if (parsed.collapsedSections) state.collapsedSections = parsed.collapsedSections;
+
+          if (parsed.fecha && parsed.fecha >= hoyStr) {
+            if (parsed.rival) state.rival = parsed.rival;
+            if (parsed.competicion) state.competicion = parsed.competicion;
+            if (parsed.fecha) state.fecha = parsed.fecha;
+            if (parsed.kickoff) state.kickoff = parsed.kickoff;
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Error cargando estado local:', e);
+      }
+
+      if (autoPartido) {
+        state.rival = autoPartido.rival;
+        state.competicion = autoPartido.competicion;
+        state.fecha = autoPartido.fecha;
+        state.kickoff = autoPartido.kickoff;
+        state.completed = {};
+      }
+    }
+
+    function guardarEstado() {
+      const payload = {
+        rival: state.rival,
+        competicion: state.competicion,
+        fecha: state.fecha,
+        kickoff: state.kickoff,
+        items: state.items,
+        completed: state.completed,
+        collapsedSections: state.collapsedSections
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('Error guardando estado local:', e);
+      }
+      if (typeof window.syncEstadoToCloud === 'function') {
+        window.syncEstadoToCloud(payload);
+      }
+    }
+
+    function mostrarToast(msg) {
+      const el = document.getElementById('toast-msg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function guardarArchivoOCopia() {
+      guardarEstado();
+      guardarCalendarioCasa();
+      mostrarToast('✓ Guardado en la nube y en este dispositivo.');
+    }
+
+    function actualizarBotonFullscreen(docRef, btnId, txtId) {
+      const btn = docRef.getElementById(btnId);
+      const txt = docRef.getElementById(txtId);
+      if (!btn || !txt) return;
+      const isFs = !!(docRef.fullscreenElement || docRef.webkitFullscreenElement || docRef.body.classList.contains('fs-fallback'));
+      if (isFs) {
+        txt.textContent = 'Vista Inicial';
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 border border-amber-300 text-[11px] font-black text-slate-950 transition flex items-center gap-1';
+      } else {
+        txt.textContent = 'Pantalla Completa';
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200 transition flex items-center gap-1';
+      }
+    }
+
+    function togglePantallaCompleta(docRef, btnId, txtId) {
+      const isFs = !!(docRef.fullscreenElement || docRef.webkitFullscreenElement || docRef.body.classList.contains('fs-fallback'));
+      if (!isFs) {
+        const el = docRef.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+        if (req) {
+          req.call(el).catch(() => {
+            docRef.body.classList.add('fs-fallback');
+            actualizarBotonFullscreen(docRef, btnId, txtId);
+          });
+        } else {
+          docRef.body.classList.add('fs-fallback');
+        }
+      } else {
+        docRef.body.classList.remove('fs-fallback');
+        const exit = docRef.exitFullscreen || docRef.webkitExitFullscreen || docRef.msExitFullscreen;
+        if (exit && (docRef.fullscreenElement || docRef.webkitFullscreenElement)) {
+          exit.call(docRef).catch(() => {});
+        }
+      }
+      setTimeout(() => actualizarBotonFullscreen(docRef, btnId, txtId), 120);
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      actualizarBotonFullscreen(document, 'btn-fullscreen-main', 'txt-fullscreen-main');
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      actualizarBotonFullscreen(document, 'btn-fullscreen-main', 'txt-fullscreen-main');
+    });
+
+    // =========================================================================
+    // VENTANA SECUNDARIA: MONITOR EN EL AIRE (ESTILO ABELSET / PLAYBACK EN VIVO)
+    // =========================================================================
+    let monitorWin = null;
+
+    function abrirVentanaMonitorAire() {
+      if (monitorWin && !monitorWin.closed) {
+        monitorWin.focus();
+        sincronizarVentanaMonitor();
+        return;
+      }
+
+      monitorWin = window.open('', 'RZ_Monitor_Aire', 'width=1280,height=760,menubar=no,toolbar=no,location=no,status=no');
+      if (!monitorWin) {
+        mostrarToast('⚠ El navegador bloqueó la ventana emergente. Permite pop-ups para este archivo.');
+        return;
+      }
+
+      const htmlMonitor = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>MONITOR AIRE · Real Zaragoza</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    body { background: #05070C; color: #F8FAFC; font-family: 'Inter', sans-serif; overflow: hidden; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    @keyframes overdue-pulse {
+      0%, 100% { background-color: #DC2626; border-color: #FCA5A5; }
+      50% { background-color: #7F1D1D; border-color: #F87171; }
+    }
+    .item-overdue { animation: overdue-pulse 1s infinite; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #05070C; }
+    ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 3px; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col select-none">
+  <div class="h-10 bg-[#0B0F19] border-b border-slate-800 px-4 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+      <span id="m-partido" class="text-xs font-black uppercase tracking-wider text-slate-300 truncate">REAL ZARAGOZA · MONITOR AIRE</span>
+    </div>
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <span id="m-fase" class="text-[11px] font-black uppercase px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">PREVIA</span>
+      <button id="m-btn-fullscreen" type="button" onclick="toggleMonitorFS()"
+        class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs flex items-center gap-1 transition">
+        <span>⛶</span><span id="m-txt-fullscreen">Pantalla Completa</span>
+      </button>
+      <button id="m-btn-paso" type="button" onclick="window.opener && window.opener.lanzarSiguienteDesdeMonitor()"
+        class="px-3 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider active:scale-95 transition">
+        ▶ LANZAR SIGUIENTE PASO
+      </button>
+    </div>
+  </div>
+
+  <div class="flex-1 grid grid-cols-12 min-h-0">
+    <div class="col-span-12 lg:col-span-7 bg-[#060911] border-r border-slate-800/90 p-5 sm:p-8 flex flex-col justify-between min-h-0">
+      <div>
+        <div class="flex items-center gap-2 mb-2">
+          <span id="m-live-badge" class="px-2.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-widest">● EN EL AIRE</span>
+          <span id="m-live-canal" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 mono text-xs font-bold">PGM</span>
+        </div>
+        <h1 id="m-live-titulo" class="text-3xl sm:text-5xl xl:text-6xl font-black uppercase tracking-tight text-emerald-400 leading-[1.05] break-words">
+          EN ESPERA DE INICIO
+        </h1>
+        <p id="m-live-detalle" class="text-sm sm:text-base text-slate-400 font-semibold mt-2 line-clamp-2">
+          Pulsa PASO en la escaleta o en el botón superior para arrancar.
+        </p>
+      </div>
+
+      <div class="my-4 space-y-4">
+        <div class="bg-[#0B111E] border border-emerald-500/40 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs font-black uppercase tracking-wider text-emerald-300 mb-1">
+            <span>TIEMPO RESTANTE LÍNEA ACTUAL</span>
+            <span id="m-clip-total" class="mono text-slate-400">DUR: --:--</span>
+          </div>
+          <div id="m-clip-restante" class="mono text-5xl sm:text-7xl font-black text-emerald-400 tracking-tight leading-none">
+            --:--
+          </div>
+          <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden mt-3 border border-slate-800">
+            <div id="m-clip-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-[#0B111E] border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-black uppercase tracking-wider text-slate-400">HORA REAL</div>
+            <div id="m-hora-real" class="mono text-3xl sm:text-4xl xl:text-5xl font-black text-white mt-1">--:--:--</div>
+          </div>
+          <div id="m-box-tminus" class="bg-[#0B111E] border border-slate-800 rounded-2xl p-3.5 transition-colors">
+            <div class="text-[11px] font-black uppercase tracking-wider text-slate-400">CUENTA ATRÁS PARTIDO</div>
+            <div id="m-tminus" class="mono text-3xl sm:text-4xl xl:text-5xl font-black text-amber-400 mt-1">-00:00:00</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-slate-800/90 pt-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-[11px] font-black uppercase tracking-widest text-slate-400">NEXT · A CONTINUACIÓN</div>
+          <div id="m-next-titulo" class="text-xl sm:text-2xl font-black uppercase text-white truncate mt-0.5">--</div>
+        </div>
+        <div id="m-next-hora" class="mono text-base sm:text-lg font-extrabold text-amber-300 shrink-0">--:--:--</div>
+      </div>
+    </div>
+
+    <div class="col-span-12 lg:col-span-5 bg-[#030508] p-3 sm:p-4 flex flex-col min-h-0">
+      <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800/80 shrink-0">
+        <span class="text-xs font-black uppercase tracking-wider text-slate-400">SECUENCIA EN DIRECTO</span>
+        <div class="flex items-center gap-1.5 text-[10px] font-bold">
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950">EN CURSO</span>
+          <span class="px-1.5 py-0.5 rounded bg-black border border-slate-700 text-slate-300">PGM</span>
+          <span class="px-1.5 py-0.5 rounded bg-blue-950 border border-blue-700 text-blue-200">MIX 3/4</span>
+          <span class="px-1.5 py-0.5 rounded bg-red-600 text-white">ATRASADA</span>
+        </div>
+      </div>
+      <div id="m-lista" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <script>
+    function syncFSBtn() {
+      const btn = document.getElementById('m-btn-fullscreen');
+      const txt = document.getElementById('m-txt-fullscreen');
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (isFs) {
+        txt.textContent = 'Vista Inicial';
+        btn.className = 'px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 border border-amber-300 text-slate-950 font-black text-xs flex items-center gap-1 transition';
+      } else {
+        txt.textContent = 'Pantalla Completa';
+        btn.className = 'px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs flex items-center gap-1 transition';
+      }
+    }
+    function toggleMonitorFS() {
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFs) {
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+        if (req) req.call(el).catch(() => {});
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+        if (exit) exit.call(document).catch(() => {});
+      }
+      setTimeout(syncFSBtn, 120);
+    }
+    document.addEventListener('fullscreenchange', syncFSBtn);
+    document.addEventListener('webkitfullscreenchange', syncFSBtn);
+  <\/script>
+</body>
+</html>`;
+
+      monitorWin.document.open();
+      monitorWin.document.write(htmlMonitor);
+      monitorWin.document.close();
+      setTimeout(sincronizarVentanaMonitor, 100);
+    }
+
+    function lanzarSiguienteDesdeMonitor() {
+      let lastDoneIdx = -1;
+      state.items.forEach((it, idx) => {
+        if (state.completed[it.id]) lastDoneIdx = idx;
+      });
+      const nextIdx = lastDoneIdx + 1 < state.items.length ? lastDoneIdx + 1 : -1;
+      if (nextIdx >= 0) {
+        togglePaso(state.items[nextIdx].id);
+      }
+    }
+
+    function sincronizarVentanaMonitor() {
+      if (!monitorWin || monitorWin.closed) return;
+      const doc = monitorWin.document;
+      if (!doc || !doc.getElementById('m-lista')) return;
+
+      const nowSec = getNowSec();
+      const kSec = kickoffToSec(state.kickoff);
+      const diffK = getDiffRespectoKickoff();
+
+      let lastDoneIdx = -1;
+      state.items.forEach((it, idx) => {
+        if (state.completed[it.id]) lastDoneIdx = idx;
+      });
+      const nextIdx = lastDoneIdx + 1 < state.items.length ? lastDoneIdx + 1 : -1;
+
+      const liveItem = lastDoneIdx >= 0 ? state.items[lastDoneIdx] : null;
+      const nextItem = nextIdx >= 0 ? state.items[nextIdx] : null;
+
+      doc.getElementById('m-partido').textContent = `REAL ZARAGOZA vs ${(state.rival || 'RIVAL').toUpperCase()} · ${state.competicion || '1ª RFEF'}`;
+      doc.getElementById('m-hora-real').textContent = secToClock(nowSec);
+      doc.getElementById('m-tminus').textContent = formatSignedHMS(diffK);
+
+      const elFase = doc.getElementById('m-fase');
+      const elTminus = doc.getElementById('m-tminus');
+      if (diffK < 0) {
+        elFase.textContent = 'PREVIA';
+        elTminus.className = diffK > -600
+          ? 'mono text-3xl sm:text-4xl xl:text-5xl font-black text-rose-400 mt-1'
+          : 'mono text-3xl sm:text-4xl xl:text-5xl font-black text-amber-400 mt-1';
+      } else if (diffK < 45 * 60) {
+        elFase.textContent = '1ª PARTE';
+        elTminus.className = 'mono text-3xl sm:text-4xl xl:text-5xl font-black text-emerald-400 mt-1';
+      } else if (diffK < 60 * 60) {
+        elFase.textContent = 'DESCANSO';
+        elTminus.className = 'mono text-3xl sm:text-4xl xl:text-5xl font-black text-sky-400 mt-1';
+      } else if (diffK < 105 * 60) {
+        elFase.textContent = '2ª PARTE';
+        elTminus.className = 'mono text-3xl sm:text-4xl xl:text-5xl font-black text-emerald-400 mt-1';
+      } else {
+        elFase.textContent = 'POSTPARTIDO';
+        elTminus.className = 'mono text-3xl sm:text-4xl xl:text-5xl font-black text-purple-400 mt-1';
+      }
+
+      const elLiveTitulo = doc.getElementById('m-live-titulo');
+      const elLiveDetalle = doc.getElementById('m-live-detalle');
+      const elLiveCanal = doc.getElementById('m-live-canal');
+      const elClipRest = doc.getElementById('m-clip-restante');
+      const elClipTotal = doc.getElementById('m-clip-total');
+      const elClipBar = doc.getElementById('m-clip-bar');
+
+      if (liveItem) {
+        elLiveTitulo.textContent = formatTituloMayus(tpl(liveItem.accion));
+        elLiveDetalle.textContent = tpl(liveItem.detalle || liveItem.tecnica || '');
+        elLiveCanal.textContent = liveItem.destino || 'PGM';
+
+        const durTotalSec = parseDurationToSec(liveItem.duracion);
+        if (state.activeClip && state.activeClip.id === liveItem.id && durTotalSec > 0) {
+          const remMs = state.activeClip.endMs - Date.now();
+          const remSec = Math.max(0, Math.ceil(remMs / 1000));
+          const pct = Math.min(100, Math.max(0, ((durTotalSec - remSec) / durTotalSec) * 100));
+          elClipTotal.textContent = `DUR: ${liveItem.duracion}`;
+          elClipRest.textContent = remSec > 0 ? formatDurationHuman(remSec) : '0:00 FIN';
+          elClipRest.className = remSec <= 10
+            ? 'mono text-5xl sm:text-7xl font-black text-amber-300 tracking-tight leading-none animate-pulse'
+            : 'mono text-5xl sm:text-7xl font-black text-emerald-400 tracking-tight leading-none';
+          elClipBar.style.width = `${pct}%`;
+        } else if (liveItem.duracion) {
+          elClipTotal.textContent = `TIPO: ${liveItem.duracion}`;
+          elClipRest.textContent = liveItem.duracion;
+          elClipRest.className = 'mono text-5xl sm:text-7xl font-black text-emerald-400 tracking-tight leading-none';
+          elClipBar.style.width = '100%';
+        } else {
+          elClipTotal.textContent = 'SIN DURACIÓN FIJA';
+          elClipRest.textContent = 'EN CURSO';
+          elClipRest.className = 'mono text-4xl sm:text-6xl font-black text-emerald-400 tracking-tight leading-none';
+          elClipBar.style.width = '100%';
+        }
+      } else {
+        elLiveTitulo.textContent = 'EN ESPERA DE INICIO';
+        elLiveDetalle.textContent = 'Pulsa PASO en la escaleta para comenzar.';
+        elLiveCanal.textContent = 'STANDBY';
+        elClipTotal.textContent = 'DUR: --:--';
+        elClipRest.textContent = '--:--';
+        elClipBar.style.width = '0%';
+      }
+
+      doc.getElementById('m-next-titulo').textContent = nextItem ? formatTituloMayus(tpl(nextItem.accion)) : 'FIN DE ESCALETA';
+      doc.getElementById('m-next-hora').textContent = nextItem
+        ? (nextItem.offsetSec !== null ? secToClock(kSec + nextItem.offsetSec) : nextItem.tRelativoTexto)
+        : '--:--:--';
+
+      let hayAtrasadas = false;
+      const visibles = [];
+      state.items.forEach((it, idx) => {
+        if (idx < lastDoneIdx) return;
+        visibles.push({ it, idx });
+      });
+
+      const listaHtml = visibles.map(({ it, idx }) => {
+        const isCurrent = idx === lastDoneIdx;
+        const isMix = it.destino === 'MIX3' || it.destino === 'MIX4';
+        const targetOffset = getItemTargetOffset(it);
+        const isOverdue = !isCurrent && !state.completed[it.id] && targetOffset !== null && diffK >= targetOffset;
+        if (isOverdue) hayAtrasadas = true;
+
+        let rowClass = isMix
+          ? 'bg-blue-950 border-blue-700/80 text-blue-100'
+          : 'bg-black border-slate-800 text-slate-200';
+        let timeClass = isMix ? 'text-blue-300' : 'text-slate-400';
+        let badge = isMix
+          ? `<span class="px-1.5 py-0.5 rounded bg-blue-900 border border-blue-500/60 text-blue-200 mono text-[10px] font-black">${it.destino === 'MIX3' ? 'MIX 3' : 'MIX 4'}</span>`
+          : '';
+
+        if (isCurrent) {
+          rowClass = 'bg-emerald-500 border-emerald-300 text-slate-950 shadow-lg';
+          timeClass = 'text-slate-900 font-black';
+          badge = '<span class="px-1.5 py-0.5 rounded bg-slate-950 text-emerald-400 mono text-[10px] font-black">AIRE</span>';
+        } else if (isOverdue) {
+          rowClass = 'item-overdue border-red-300 text-white shadow-lg';
+          timeClass = 'text-white font-black';
+          badge = '<span class="px-1.5 py-0.5 rounded bg-white text-red-700 mono text-[10px] font-black">¡SALTAR!</span>';
+        }
+
+        const horaTxt = it.offsetSec !== null
+          ? secToClock(kSec + it.offsetSec)
+          : (it.duracion || it.tRelativoTexto);
+
+        return `
+          <div id="${isCurrent ? 'm-active-row' : ''}" onclick="window.opener && window.opener.togglePaso('${it.id}')"
+            class="cursor-pointer rounded-xl border px-3.5 py-3 transition flex items-center justify-between gap-2.5 ${rowClass}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xs font-black opacity-75">›</span>
+              ${badge}
+              <span class="text-base sm:text-lg font-black uppercase truncate">${formatTituloMayus(tpl(it.accion))}</span>
+            </div>
+            <div class="mono text-xs sm:text-sm font-bold shrink-0 ${timeClass}">${horaTxt}</div>
+          </div>
+        `;
+      }).join('');
+
+      const elLista = doc.getElementById('m-lista');
+      elLista.innerHTML = listaHtml;
+
+      const boxTminus = document.getElementById('m-box-tminus');
+      if (hayAtrasadas) {
+        boxTminus.classList.add('border-red-500', 'bg-red-950/50');
+      } else {
+        boxTminus.classList.remove('border-red-500', 'bg-red-950/50');
+      }
+    }
+
+    // =========================================================================
+    // 3. UTILIDADES DE TIEMPO Y FORMATO
+    // =========================================================================
+    function pad2(n) {
+      return String(Math.floor(Math.abs(n))).padStart(2, '0');
+    }
+
+    function kickoffToSec(hhmm) {
+      const [h, m] = (hhmm || '21:00').split(':').map(Number);
+      return (h || 0) * 3600 + (m || 0) * 60;
+    }
+
+    function secToClock(totalSec) {
+      const s = ((Math.round(totalSec) % 86400) + 86400) % 86400;
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      return `${pad2(h)}:${pad2(m)}:${pad2(sec)}`;
+    }
+
+    function formatSignedHMS(sec) {
+      const sign = sec < 0 ? '-' : '+';
+      const abs = Math.abs(Math.round(sec));
+      const h = Math.floor(abs / 3600);
+      const m = Math.floor((abs % 3600) / 60);
+      const s = abs % 60;
+      return `${sign}${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+    }
+
+    function formatDurationHuman(totalSec) {
+      const abs = Math.max(0, Math.round(totalSec));
+      const m = Math.floor(abs / 60);
+      const s = abs % 60;
+      return `${pad2(m)}:${pad2(s)}`;
+    }
+
+    function parseDurationToSec(durStr) {
+      if (!durStr) return 0;
+      const clean = durStr.trim().toUpperCase();
+      if (clean === 'LOOP' || clean === 'SECUENCIA' || clean === 'PEGADO') return 0;
+      if (clean.includes(':')) {
+        const parts = clean.split(':').map(Number);
+        if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+          return parts[0] * 60 + parts[1];
+        }
+      }
+      const num = parseInt(clean, 10);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function getNowSec() {
+      const d = new Date();
+      const realSec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+      if (state.simOffsetSec !== null) {
+        return ((realSec + state.simOffsetSec) % 86400 + 86400) % 86400;
+      }
+      return realSec;
+    }
+
+    // Devuelve los segundos de diferencia respecto al kickoff considerando la fecha del partido.
+    // Si es un día distinto al del partido (y no estamos simulando), devuelve un valor lejano sin activar alertas de retraso.
+    function getDiffRespectoKickoff() {
+      const nowSec = getNowSec();
+      const kSec = kickoffToSec(state.kickoff);
+
+      if (state.simOffsetSec !== null) {
+        let simDiff = nowSec - kSec;
+        if (simDiff > 43200) simDiff -= 86400;
+        if (simDiff < -43200) simDiff += 86400;
+        return simDiff;
+      }
+
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hoyStr = `${yyyy}-${mm}-${dd}`;
+
+      if (!state.fecha) {
+        let diffK = nowSec - kSec;
+        if (diffK > 43200) diffK -= 86400;
+        if (diffK < -43200) diffK += 86400;
+        return diffK;
+      }
+
+      const [py, pm, pd] = state.fecha.split('-').map(Number);
+      const partidoMs = new Date(py, (pm || 1) - 1, pd || 1).getTime() + kSec * 1000;
+      const ahoraMs = d.getTime();
+      const diffSec = Math.round((ahoraMs - partidoMs) / 1000);
+
+      if (hoyStr !== state.fecha) {
+        return diffSec < 0 ? Math.min(diffSec, -86400) : Math.max(diffSec, 86400);
+      }
+
+      return diffSec;
+    }
+
+    function tpl(str) {
+      if (!str) return '';
+      return str.replace(/\{RIVAL\}/g, state.rival || 'Rival');
+    }
+
+    function formatTituloMayus(str) {
+      if (!str) return '';
+      return str.toUpperCase().replace(/VMIX CALL/g, 'vMix Call');
+    }
+
+    function getItemTargetOffset(it) {
+      if (it.offsetSec !== null && it.offsetSec !== undefined) return it.offsetSec;
+      if (it.refSec !== null && it.refSec !== undefined) return it.refSec;
+      return null;
+    }
+
+    // =========================================================================
+    // 4. RENDERIZADO DE LA ESCALETA EN ACORDEÓN
+    // =========================================================================
+    function renderEscaleta() {
+      const contenedor = document.getElementById('contenedor-bloques');
+      if (!contenedor) return;
+
+      const kSec = kickoffToSec(state.kickoff);
+      document.getElementById('header-rival').textContent = (state.rival || 'Rival').toUpperCase();
+      document.getElementById('header-competicion').textContent = state.competicion || 'Copa del Rey';
+
+      let lastDoneIdx = -1;
+      state.items.forEach((it, idx) => {
+        if (state.completed[it.id]) lastDoneIdx = idx;
+      });
+      const nextIdx = lastDoneIdx + 1 < state.items.length ? lastDoneIdx + 1 : -1;
+
+      const liveItem = lastDoneIdx >= 0 ? state.items[lastDoneIdx] : null;
+      const nextItem = nextIdx >= 0 ? state.items[nextIdx] : null;
+
+      document.getElementById('live-titulo').textContent = liveItem
+        ? formatTituloMayus(tpl(liveItem.accion))
+        : 'En espera de inicio';
+      document.getElementById('next-titulo').textContent = nextItem
+        ? formatTituloMayus(tpl(nextItem.accion))
+        : 'Fin de escaleta';
+      document.getElementById('next-hora').textContent = nextItem
+        ? (nextItem.offsetSec !== null ? secToClock(kSec + nextItem.offsetSec) : nextItem.tRelativoTexto)
+        : '--:--:--';
+
+      let pgmTxt = 'En espera';
+      let mix3Txt = 'GFX 1 Base + AUX';
+      let mix4Txt = 'GFX 2 Base + MULTI';
+      for (let i = 0; i <= lastDoneIdx; i++) {
+        const it = state.items[i];
+        const tit = formatTituloMayus(tpl(it.accion));
+        if (it.destino === 'MIX3') mix3Txt = tit;
+        else if (it.destino === 'MIX4') mix4Txt = tit;
+        else pgmTxt = tit;
+      }
+      document.getElementById('out-pgm').textContent = pgmTxt;
+      document.getElementById('out-mix3').textContent = mix3Txt;
+      document.getElementById('out-mix4').textContent = mix4Txt;
+
+      contenedor.innerHTML = SECCIONES_CONFIG.map(sec => {
+        const secItems = state.items
+          .map((it, idx) => ({ it, idx }))
+          .filter(x => x.it.seccion === sec.id);
+
+        const doneCount = secItems.filter(x => !!state.completed[x.it.id]).length;
+        const isCollapsed = !!state.collapsedSections[sec.id];
+
+        const filasHtml = secItems.map(({ it, idx }) => {
+          const isDone = !!state.completed[it.id];
+          const isLive = idx === lastDoneIdx;
+          const isNext = idx === nextIdx;
+          const isIndented = it.destino === 'MIX3' || it.destino === 'MIX4';
+          const targetOffset = getItemTargetOffset(it);
+
+          let rowBg = 'bg-[#0F172A] border-slate-800/90';
+          if (isDone) {
+            rowBg = 'bg-slate-900/50 border-slate-800/60 opacity-45';
+          } else if (isLive) {
+            rowBg = 'bg-emerald-950/40 border-emerald-500/70 row-live';
+          } else if (isNext) {
+            rowBg = 'bg-amber-950/30 border-amber-500/70';
+          } else if (it.categoria === 'OBS_ALERT') {
+            rowBg = 'bg-fuchsia-950/45 border-fuchsia-500/70';
+          } else if (it.destino === 'MIX3') {
+            rowBg = 'bg-teal-950/25 border-teal-800/60';
+          } else if (it.destino === 'MIX4') {
+            rowBg = 'bg-purple-950/25 border-purple-800/60';
+          }
+
+          const indentClass = isIndented ? 'ml-4 sm:ml-10 border-l-4 border-l-teal-400/80' : '';
+
+          if (isDone) {
+            return `
+              <div data-id="${it.id}" data-locked="${it.locked ? '1' : '0'}" data-target-offset="${targetOffset !== null ? targetOffset : ''}"
+                class="fila-escaleta rounded-xl border px-3 py-2 transition flex items-center justify-between gap-2 ${rowBg} ${indentClass}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-emerald-400 font-mono text-[10px] font-black shrink-0">✓ OK</span>
+                  <span class="text-xs sm:text-sm font-black uppercase text-slate-400 truncate">${formatTituloMayus(tpl(it.accion))}</span>
+                </div>
+                <button type="button" onclick="togglePaso('${it.id}')" title="Volver a activar línea"
+                  class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-bold text-xs flex items-center justify-center shrink-0 transition">
+                  ↺
+                </button>
+              </div>
+            `;
+          }
+
+          const horaPrevista = it.offsetSec !== null ? secToClock(kSec + it.offsetSec) : it.tRelativoTexto;
+          let canalBadge = `<span class="px-1.5 py-0.5 rounded bg-blue-950 border border-blue-700/70 text-blue-300 font-mono text-[10px] font-bold">PGM</span>`;
+          if (it.destino === 'MIX3') {
+            canalBadge = `<span class="px-1.5 py-0.5 rounded bg-teal-950 border border-teal-700/70 text-teal-300 font-mono text-[10px] font-bold">MIX 3</span>`;
+          } else if (it.destino === 'MIX4') {
+            canalBadge = `<span class="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-700/70 text-purple-300 font-mono text-[10px] font-bold">MIX 4</span>`;
+          }
+          if (it.categoria === 'OBS_ALERT') {
+            canalBadge = `<span class="px-1.5 py-0.5 rounded bg-fuchsia-900 border border-fuchsia-400 text-fuchsia-100 font-mono text-[10px] font-black">OBS STREAM</span>`;
+          }
+
+          const spotsExpanded = !!state.expandedItems[it.id];
+          const spotsHtml = (it.spotsList && spotsExpanded) ? `
+            <div class="mt-2 bg-slate-950/80 border border-slate-800 rounded-lg p-2 space-y-1">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Orden de Spots (${it.spotsList.length})</span>
+                <button type="button" onclick="abrirModalSpots('${it.id}')" class="text-[10px] font-bold text-blue-400 hover:underline">✎ Editar spots</button>
+              </div>
+              ${it.spotsList.map((sp, sIdx) => `
+                <div class="flex items-center justify-between text-xs font-mono text-slate-300 px-1.5 py-0.5 rounded bg-slate-900/70">
+                  <span>${sIdx + 1}. ${sp.nombre}</span>
+                  <span class="text-amber-300">${sp.duracion}</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : '';
+
+          return `
+            <div draggable="true"
+              ondragstart="onDragStartFila(event, '${it.id}')"
+              ondragover="onDragOverFila(event)"
+              ondragleave="onDragLeaveFila(event)"
+              ondrop="onDropFila(event, '${it.id}')"
+              data-id="${it.id}"
+              data-locked="${it.locked ? '1' : '0'}"
+              data-target-offset="${targetOffset !== null ? targetOffset : ''}"
+              class="fila-escaleta rounded-xl border p-2.5 sm:p-3 transition relative ${rowBg} ${indentClass}">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2 sm:w-48 shrink-0">
+                  <button type="button" onclick="toggleCandado('${it.id}')" class="text-xs opacity-75 hover:opacity-100" title="Bloquear/Desbloquear hora fija">
+                    ${it.locked ? '🔒' : '🔓'}
+                  </button>
+                  <div class="min-w-0">
+                    <div class="font-mono text-sm sm:text-base font-black text-white leading-tight">${horaPrevista}</div>
+                    <div class="font-mono text-[10px] text-slate-400">${it.tRelativoTexto}${it.duracion ? ` · <span class="text-amber-300 font-bold">${it.duracion}</span>` : ''}</div>
+                  </div>
+                  ${canalBadge}
+                </div>
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    ${isNext ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-[9px] uppercase">▶ PREVIO</span>' : ''}
+                    <h3 class="text-sm sm:text-base font-black uppercase text-white leading-snug ${it.spotsList ? 'cursor-pointer hover:text-blue-300' : ''}"
+                      ${it.spotsList ? `onclick="toggleExpandSpots('${it.id}')"` : ''}>
+                      ${formatTituloMayus(tpl(it.accion))}
+                    </h3>
+                  </div>
+                  ${it.detalle ? `<p class="text-xs text-slate-300 mt-0.5">${tpl(it.detalle)}</p>` : ''}
+                  ${it.tecnica ? `<div class="text-[11px] font-mono text-slate-400 mt-0.5">${tpl(it.tecnica)}</div>` : ''}
+                  ${spotsHtml}
+                </div>
+
+                <div class="flex items-center justify-end gap-1.5 shrink-0">
+                  <button type="button" onclick="togglePaso('${it.id}')"
+                    class="px-3.5 py-2 rounded-lg font-black text-xs uppercase tracking-wider transition active:scale-95 ${
+                      isNext
+                        ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-md'
+                        : 'bg-blue-600 hover:bg-blue-500 text-white'
+                    }">
+                    PASO
+                  </button>
+                  <div class="relative">
+                    <button type="button" onclick="toggleMenuFila(event, '${it.id}')"
+                      class="w-8 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold text-sm flex items-center justify-center">
+                      ⋮
+                    </button>
+                    ${state.openMenuId === it.id ? `
+                      <div class="absolute right-0 mt-1 w-40 bg-[#0B111E] border border-slate-700 rounded-xl shadow-2xl z-30 py-1 text-xs">
+                        <button type="button" onclick="abrirModalFila('${it.id}')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-200 font-semibold">✎ Editar línea</button>
+                        ${it.spotsList ? `<button type="button" onclick="abrirModalSpots('${it.id}')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-amber-300 font-semibold">🎬 Editar spots</button>` : ''}
+                        <button type="button" onclick="duplicarFila('${it.id}')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-200 font-semibold">⧉ Duplicar</button>
+                        <button type="button" onclick="eliminarFila('${it.id}')" class="w-full text-left px-3 py-1.5 hover:bg-rose-950 text-rose-400 font-semibold">🗑 Eliminar</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <section class="bg-[#0B101B] border border-slate-800/90 rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleSeccion('${sec.id}')"
+              class="w-full px-4 py-2.5 bg-slate-900/90 hover:bg-slate-800/90 flex items-center justify-between gap-2 text-left transition">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs font-black text-blue-400">${isCollapsed ? '▶' : '▼'}</span>
+                <span class="text-xs sm:text-sm font-black uppercase tracking-wide text-white">${sec.titulo}</span>
+                <span class="font-mono text-[11px] text-slate-400 hidden sm:inline">(${sec.rango})</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                  ${doneCount}/${secItems.length} OK
+                </span>
+              </div>
+            </button>
+            ${isCollapsed ? '' : `<div class="p-2.5 sm:p-3 space-y-2">${filasHtml}</div>`}
+          </section>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. ACCIONES DE USUARIO
+    // =========================================================================
+    function toggleSeccion(secId) {
+      const estabaCerrada = !!state.collapsedSections[secId];
+      SECCIONES_CONFIG.forEach(s => {
+        state.collapsedSections[s.id] = true;
+      });
+      if (estabaCerrada) {
+        state.collapsedSections[secId] = false;
+      }
+      state.openMenuId = null;
+      guardarEstado();
+      renderEscaleta();
+    }
+
+    function toggleExpandSpots(id) {
+      state.expandedItems[id] = !state.expandedItems[id];
+      renderEscaleta();
+    }
+
+    function toggleMenuFila(ev, id) {
+      ev.stopPropagation();
+      state.openMenuId = state.openMenuId === id ? null : id;
+      renderEscaleta();
+    }
+
+    document.addEventListener('click', () => {
+      if (state.openMenuId !== null) {
+        state.openMenuId = null;
+        renderEscaleta();
+      }
+    });
+
+    function togglePaso(id) {
+      const idx = state.items.findIndex(it => it.id === id);
+      if (idx === -1) return;
+      const item = state.items[idx];
+      state.openMenuId = null;
+
+      if (state.completed[id]) {
+        delete state.completed[id];
+        if (state.activeClip && state.activeClip.id === id) state.activeClip = null;
+      } else {
+        state.completed[id] = { time: secToClock(getNowSec()) };
+        const durSec = parseDurationToSec(item.duracion);
+        if (durSec > 0) {
+          state.activeClip = { id: item.id, endMs: Date.now() + durSec * 1000 };
+        } else {
+          state.activeClip = null;
+        }
+      }
+
+      guardarEstado();
+      renderEscaleta();
+      tickReloj();
+    }
+
+    function toggleCandado(id) {
+      const it = state.items.find(x => x.id === id);
+      if (!it) return;
+      it.locked = !it.locked;
+      it.esHitoFijo = it.locked;
+      guardarEstado();
+      renderEscaleta();
+      tickReloj();
+    }
+
+    let draggedId = null;
+    function onDragStartFila(ev, id) {
+      draggedId = id;
+      ev.dataTransfer.effectAllowed = 'move';
+    }
+    function onDragOverFila(ev) {
+      ev.preventDefault();
+      ev.currentTarget.classList.add('drag-over-top');
+    }
+    function onDragLeaveFila(ev) {
+      ev.currentTarget.classList.remove('drag-over-top');
+    }
+    function onDropFila(ev, targetId) {
+      ev.preventDefault();
+      ev.currentTarget.classList.remove('drag-over-top');
+      if (!draggedId || draggedId === targetId) return;
+
+      const fromIdx = state.items.findIndex(x => x.id === draggedId);
+      const toIdx = state.items.findIndex(x => x.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+
+      const targetSec = state.items[toIdx].seccion;
+      const [moved] = state.items.splice(fromIdx, 1);
+      moved.seccion = targetSec;
+      const newToIdx = state.items.findIndex(x => x.id === targetId);
+      state.items.splice(newToIdx, 0, moved);
+
+      draggedId = null;
+      guardarEstado();
+      renderEscaleta();
+    }
+
+    function duplicarFila(id) {
+      const idx = state.items.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const orig = state.items[idx];
+      const copia = JSON.parse(JSON.stringify(orig));
+      copia.id = 'item-' + Date.now();
+      copia.accion = orig.accion + ' (Copia)';
+      state.items.splice(idx + 1, 0, copia);
+      state.openMenuId = null;
+      guardarEstado();
+      renderEscaleta();
+    }
+
+    function eliminarFila(id) {
+      state.items = state.items.filter(x => x.id !== id);
+      delete state.completed[id];
+      state.openMenuId = null;
+      guardarEstado();
+      renderEscaleta();
+    }
+
+    function abrirModalFila(id) {
+      state.openMenuId = null;
+      const modal = document.getElementById('modal-fila');
+      if (id) {
+        const it = state.items.find(x => x.id === id);
+        if (!it) return;
+        document.getElementById('modal-fila-titulo').textContent = 'Editar Línea de Escaleta';
+        document.getElementById('edit-id').value = it.id;
+        document.getElementById('edit-seccion').value = it.seccion;
+        document.getElementById('edit-destino').value = it.destino || 'PGM';
+        document.getElementById('edit-categoria').value = it.categoria || 'TECNICO';
+        document.getElementById('edit-offset-min').value = it.offsetSec !== null && it.offsetSec !== undefined ? (it.offsetSec / 60) : '';
+        document.getElementById('edit-duracion').value = it.duracion || '';
+        document.getElementById('edit-hito-fijo').checked = !!it.locked;
+        document.getElementById('edit-accion').value = it.accion || '';
+        document.getElementById('edit-detalle').value = it.detalle || '';
+        document.getElementById('edit-tecnica').value = it.tecnica || '';
+      } else {
+        document.getElementById('modal-fila-titulo').textContent = 'Añadir Nueva Línea';
+        document.getElementById('edit-id').value = '';
+        document.getElementById('edit-seccion').value = 'PREVIA';
+        document.getElementById('edit-destino').value = 'PGM';
+        document.getElementById('edit-categoria').value = 'VTR_SPEAKER';
+        document.getElementById('edit-offset-min').value = '';
+        document.getElementById('edit-duracion').value = '';
+        document.getElementById('edit-hito-fijo').checked = false;
+        document.getElementById('edit-accion').value = '';
+        document.getElementById('edit-detalle').value = '';
+        document.getElementById('edit-tecnica').value = '';
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function cerrarModalFila() {
+      document.getElementById('modal-fila').classList.add('hidden');
+    }
+
+    function guardarModalFila() {
+      const id = document.getElementById('edit-id').value;
+      const seccion = document.getElementById('edit-seccion').value;
+      const destino = document.getElementById('edit-destino').value;
+      const categoria = document.getElementById('edit-categoria').value;
+      const minVal = document.getElementById('edit-offset-min').value.trim();
+      const duracion = document.getElementById('edit-duracion').value.trim();
+      const locked = document.getElementById('edit-hito-fijo').checked;
+      const accion = document.getElementById('edit-accion').value.trim();
+      const detalle = document.getElementById('edit-detalle').value.trim();
+      const tecnica = document.getElementById('edit-tecnica').value.trim();
+
+      if (!accion) return;
+
+      const offsetSec = minVal !== '' ? Math.round(parseFloat(minVal) * 60) : null;
+      const tRelativoTexto = offsetSec !== null ? formatSignedHMS(offsetSec) : 'SECUENCIA';
+
+      if (id) {
+        const it = state.items.find(x => x.id === id);
+        if (it) {
+          it.seccion = seccion;
+          it.destino = destino;
+          it.categoria = categoria;
+          it.offsetSec = offsetSec;
+          it.refSec = offsetSec !== null ? offsetSec : it.refSec;
+          it.tRelativoTexto = tRelativoTexto;
+          it.duracion = duracion;
+          it.locked = locked;
+          it.esHitoFijo = locked;
+          it.accion = accion;
+          it.detalle = detalle;
+          it.tecnica = tecnica;
+        }
+      } else {
+        state.items.push({
+          id: 'custom-' + Date.now(),
+          seccion,
+          offsetSec,
+          refSec: offsetSec,
+          tRelativoTexto,
+          duracion,
+          esHitoFijo: locked,
+          locked,
+          destino,
+          categoria,
+          accion,
+          detalle,
+          tecnica
+        });
+      }
+
+      SECCIONES_CONFIG.forEach(s => { state.collapsedSections[s.id] = s.id !== seccion; });
+      guardarEstado();
+      renderEscaleta();
+      cerrarModalFila();
+    }
+
+    let tempSpots = [];
+    function abrirModalSpots(id) {
+      const it = state.items.find(x => x.id === id);
+      if (!it || !it.spotsList) return;
+      document.getElementById('spots-edit-id').value = id;
+      document.getElementById('modal-spots-titulo').textContent = `Editar ${it.accion}`;
+      tempSpots = JSON.parse(JSON.stringify(it.spotsList));
+      renderEditorSpots();
+      document.getElementById('modal-spots').classList.remove('hidden');
+    }
+
+    function renderEditorSpots() {
+      const cont = document.getElementById('lista-spots-editor');
+      cont.innerHTML = tempSpots.map((sp, i) => `
+        <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 p-1.5 rounded-lg">
+          <span class="font-mono text-xs font-bold text-slate-400 w-5 text-center">${i + 1}</span>
+          <input type="text" value="${sp.nombre.replace(/"/g, '&quot;')}" onchange="tempSpots[${i}].nombre = this.value"
+            class="flex-1 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-white focus:outline-none">
+          <input type="number" value="${parseInt(sp.duracion, 10) || 15}" onchange="tempSpots[${i}].duracion = this.value + ' seg'"
+            class="w-14 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 font-mono text-xs text-amber-300 text-right focus:outline-none">
+          <span class="text-[10px] text-slate-400">s</span>
+          <button type="button" onclick="moverSpotTemp(${i}, -1)" class="px-1 text-slate-400 hover:text-white">▲</button>
+          <button type="button" onclick="moverSpotTemp(${i}, 1)" class="px-1 text-slate-400 hover:text-white">▼</button>
+          <button type="button" onclick="tempSpots.splice(${i}, 1); renderEditorSpots();" class="px-1 text-rose-400 hover:text-rose-300">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function moverSpotTemp(idx, dir) {
+      const nIdx = idx + dir;
+      if (nIdx < 0 || nIdx >= tempSpots.length) return;
+      const [m] = tempSpots.splice(idx, 1);
+      tempSpots.splice(nIdx, 0, m);
+      renderEditorSpots();
+    }
+
+    function agregarSpotEditor() {
+      tempSpots.push({ nombre: 'Nuevo Spot', duracion: '20 seg' });
+      renderEditorSpots();
+    }
+
+    function cerrarModalSpots() {
+      document.getElementById('modal-spots').classList.add('hidden');
+    }
+
+    // Editor del Calendario de Partidos en Casa
+    let tempCalendario = [];
+    function abrirModalCalendario() {
+      tempCalendario = JSON.parse(JSON.stringify(calendarioCasa));
+      renderEditorCalendario();
+      document.getElementById('modal-calendario').classList.remove('hidden');
+    }
+
+    function renderEditorCalendario() {
+      const cont = document.getElementById('lista-calendario-editor');
+      if (!cont) return;
+      cont.innerHTML = tempCalendario.map((p, i) => `
+        <div class="grid grid-cols-12 gap-1.5 items-center bg-slate-900 border border-slate-700 p-2 rounded-lg">
+          <input type="date" value="${p.fecha || ''}" onchange="tempCalendario[${i}].fecha = this.value"
+            class="col-span-4 sm:col-span-3 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-xs text-white focus:outline-none">
+          <input type="time" value="${p.kickoff || '16:30'}" onchange="tempCalendario[${i}].kickoff = this.value"
+            class="col-span-3 sm:col-span-2 bg-slate-950 border border-slate-800 rounded px-2 py-1 font-mono text-xs text-amber-300 focus:outline-none">
+          <input type="text" value="${(p.rival || '').replace(/"/g, '&quot;')}" onchange="tempCalendario[${i}].rival = this.value" placeholder="Rival"
+            class="col-span-5 sm:col-span-4 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs font-bold text-white focus:outline-none">
+          <input type="text" value="${(p.competicion || '').replace(/"/g, '&quot;')}" onchange="tempCalendario[${i}].competicion = this.value" placeholder="Comp."
+            class="col-span-10 sm:col-span-2 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-300 focus:outline-none">
+          <button type="button" onclick="tempCalendario.splice(${i}, 1); renderEditorCalendario();" title="Eliminar partido"
+            class="col-span-2 sm:col-span-1 text-rose-400 hover:text-rose-300 font-bold text-xs py-1 text-center">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function agregarPartidoEditor() {
+      tempCalendario.push({
+        id: 'rz-' + Date.now(),
+        rival: 'Nuevo Rival',
+        competicion: '1ª RFEF',
+        fecha: state.fecha || '2026-12-19',
+        kickoff: '16:30'
+      });
+      renderEditorCalendario();
+    }
+
+    function cerrarModalCalendario() {
+      document.getElementById('modal-calendario').classList.add('hidden');
+    }
+
+    function guardarModalCalendario() {
+      calendarioCasa = tempCalendario.filter(p => p.rival && p.fecha);
+      guardarCalendarioCasa();
+      const proximo = obtenerPartidoMasCercano();
+      if (proximo) {
+        aplicarPartidoCalendario(proximo, false);
+      } else {
+        renderSelectorPartidos();
+      }
+      cerrarModalCalendario();
+      mostrarToast('✓ Calendario actualizado y guardado.');
+    }
+
+    function guardarModalSpots() {
+      const id = document.getElementById('spots-edit-id').value;
+      const it = state.items.find(x => x.id === id);
+      if (it) {
+        it.spotsList = tempSpots;
+        const totalSec = tempSpots.reduce((acc, s) => acc + (parseInt(s.duracion, 10) || 0), 0);
+        it.duracion = formatDurationHuman(totalSec);
+        it.detalle = `${tempSpots.length} spots encadenados (${it.duracion}). Clic para desplegar orden y tiempos.`;
+      }
+      guardarEstado();
+      renderEscaleta();
+      cerrarModalSpots();
+    }
+
+    function confirmarReset() {
+      state.items = JSON.parse(JSON.stringify(ESCALETA_INICIAL));
+      state.completed = {};
+      state.activeClip = null;
+      state.collapsedSections = {
+        PREVIA: false,
+        PRIMERA_PARTE: true,
+        DESCANSO: true,
+        SEGUNDA_PARTE: true,
+        POSTPARTIDO: true
+      };
+      guardarEstado();
+      renderEscaleta();
+      document.getElementById('modal-reset').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 8. RELOJ EN TIEMPO REAL, SIMULACIÓN Y ADVERTENCIAS DE PARPADEO
+    // =========================================================================
+    function simularOffset(offsetDesdeK) {
+      const d = new Date();
+      const realSec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+      const kSec = kickoffToSec(state.kickoff);
+      const targetSec = kSec + offsetDesdeK;
+      state.simOffsetSec = targetSec - realSec;
+
+      const badge = document.getElementById('badge-reloj-estado');
+      badge.textContent = '● SIMULACIÓN';
+      badge.className = 'text-[9px] font-bold uppercase tracking-wider text-amber-300 bg-amber-950/90 border border-amber-600 px-1.5 py-0.5 rounded';
+      tickReloj();
+    }
+
+    function tickReloj() {
+      const nowSec = getNowSec();
+      const kSec = kickoffToSec(state.kickoff);
+
+      document.getElementById('clock-now').textContent = secToClock(nowSec);
+
+      const diffK = getDiffRespectoKickoff();
+
+      const elTminus = document.getElementById('clock-tminus');
+      const elFase = document.getElementById('clock-fase');
+      elTminus.textContent = formatSignedHMS(diffK);
+
+      if (diffK < 0) {
+        elTminus.className = diffK > -600
+          ? 'font-mono text-sm sm:text-base font-black text-rose-400 leading-tight mt-0.5 tabular-nums whitespace-nowrap'
+          : 'font-mono text-sm sm:text-base font-black text-amber-400 leading-tight mt-0.5 tabular-nums whitespace-nowrap';
+        elFase.textContent = 'PREVIA';
+      } else if (diffK < 45 * 60) {
+        elTminus.className = 'font-mono text-sm sm:text-base font-black text-emerald-400 leading-tight mt-0.5 tabular-nums whitespace-nowrap';
+        elFase.textContent = '1ª PARTE';
+      } else if (diffK < 60 * 60) {
+        elTminus.className = 'font-mono text-sm sm:text-base font-black text-sky-400 leading-tight mt-0.5 tabular-nums whitespace-nowrap';
+        elFase.textContent = 'DESCANSO';
+      } else if (diffK < 105 * 60) {
+        elTminus.className = 'font-mono text-sm sm:text-base font-black text-emerald-400 leading-tight mt-0.5 tabular-nums whitespace-nowrap';
+        elFase.textContent = '2ª PARTE';
+      } else {
+        elTminus.className = 'font-mono text-sm sm:text-base font-black text-purple-400 leading-tight mt-0.5 tabular-nums whitespace-nowrap';
+        elFase.textContent = 'POST';
+      }
+
+      let hayVencidosSinLanzar = false;
+
+      document.querySelectorAll('.fila-escaleta').forEach(el => {
+        const id = el.getAttribute('data-id');
+        const isLocked = el.getAttribute('data-locked') === '1';
+        const targetStr = el.getAttribute('data-target-offset');
+
+        if (!isLocked || targetStr === '' || state.completed[id]) {
+          el.classList.remove('row-overdue-blink');
+          return;
+        }
+
+        const targetOffset = Number(targetStr);
+        if (diffK >= targetOffset) {
+          el.classList.add('row-overdue-blink');
+          hayVencidosSinLanzar = true;
+        } else {
+          el.classList.remove('row-overdue-blink');
+        }
+      });
+
+      state.items.forEach(it => {
+        if (!it.locked || state.completed[it.id]) return;
+        const targetOffset = getItemTargetOffset(it);
+        if (targetOffset !== null && diffK >= targetOffset) {
+          hayVencidosSinLanzar = true;
+        }
+      });
+
+      const boxTminus = document.getElementById('box-tminus');
+      if (hayVencidosSinLanzar) {
+        boxTminus.classList.add('tminus-overdue-blink');
+      } else {
+        boxTminus.classList.remove('tminus-overdue-blink');
+      }
+
+      const elClip = document.getElementById('live-clip-timer');
+      if (state.activeClip) {
+        const rem = Math.ceil((state.activeClip.endMs - Date.now()) / 1000);
+        if (rem > 0) {
+          elClip.textContent = `⏱ ${formatDurationHuman(rem)}`;
+        } else {
+          elClip.textContent = '⏱ 0:00 FIN';
+        }
+      } else {
+        elClip.textContent = '';
+      }
+
+      sincronizarVentanaMonitor();
+    }
+
+    // =========================================================================
+    // 9. INICIALIZACIÓN
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      cargarEstado();
+
+      const selPartido = document.getElementById('sel-partido-casa');
+      const inpRival = document.getElementById('inp-rival');
+      const inpComp = document.getElementById('inp-competicion');
+      const inpFecha = document.getElementById('inp-fecha');
+      const inpKickoff = document.getElementById('inp-kickoff');
+
+      const d = new Date();
+      const hoyStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (state.fecha && state.fecha < hoyStr) {
+        const proximo = obtenerPartidoMasCercano();
+        if (proximo) {
+          state.rival = proximo.rival;
+          state.competicion = proximo.competicion;
+          state.fecha = proximo.fecha;
+          state.kickoff = proximo.kickoff;
+          state.completed = {};
+        }
+      }
+
+      inpRival.value = state.rival;
+      inpComp.value = state.competicion;
+      inpFecha.value = state.fecha;
+      inpKickoff.value = state.kickoff;
+      document.title = `Escaleta Videomarcador · Real Zaragoza vs ${state.rival}`;
+      renderSelectorPartidos();
+
+      selPartido.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val === '__custom__') return;
+        const encontrado = calendarioCasa.find(p => p.id === val);
+        if (encontrado) {
+          aplicarPartidoCalendario(encontrado, true);
+          mostrarToast(`✓ Cargado: vs ${encontrado.rival} (${encontrado.competicion} · ${encontrado.kickoff})`);
+        }
+      });
+
+      document.getElementById('btn-guardar-partido-cal').addEventListener('click', () => {
+        const nuevoId = 'rz-' + Date.now();
+        const existente = calendarioCasa.find(p =>
+          p.fecha === state.fecha && p.rival.toLowerCase() === state.rival.toLowerCase()
+        );
+        if (existente) {
+          existente.competicion = state.competicion;
+          existente.kickoff = state.kickoff;
+          guardarCalendarioCasa();
+          renderSelectorPartidos(existente.id);
+          mostrarToast(`✓ Actualizado en calendario: vs ${existente.rival}`);
+        } else {
+          calendarioCasa.push({
+            id: nuevoId,
+            rival: state.rival,
+            competicion: state.competicion,
+            fecha: state.fecha,
+            kickoff: state.kickoff
+          });
+          guardarCalendarioCasa();
+          renderSelectorPartidos(nuevoId);
+          mostrarToast(`✓ Añadido al calendario: vs ${state.rival} (${state.fecha})`);
+        }
+      });
+
+      inpRival.addEventListener('input', (e) => {
+        state.rival = e.target.value || 'Rival';
+        document.title = `Escaleta Videomarcador · Real Zaragoza vs ${state.rival}`;
+        renderSelectorPartidos();
+        guardarEstado();
+        renderEscaleta();
+      });
+
+      inpComp.addEventListener('input', (e) => {
+        state.competicion = e.target.value || '1ª RFEF';
+        renderSelectorPartidos();
+        guardarEstado();
+        renderEscaleta();
+      });
+
+      inpFecha.addEventListener('change', (e) => {
+        state.fecha = e.target.value;
+        renderSelectorPartidos();
+        guardarEstado();
+      });
+
+      inpKickoff.addEventListener('change', (e) => {
+        state.kickoff = e.target.value || '21:00';
+        renderSelectorPartidos();
+        guardarEstado();
+        renderEscaleta();
+        tickReloj();
+      });
+
+      document.getElementById('btn-simular').addEventListener('click', () => {
+        const panel = document.getElementById('panel-sim');
+        const txt = document.getElementById('txt-simular');
+        const badge = document.getElementById('badge-reloj-estado');
+
+        if (panel.classList.contains('hidden')) {
+          panel.classList.remove('hidden');
+          txt.textContent = 'Hora Real';
+          if (state.simOffsetSec === null) simularOffset(-30 * 60);
+        } else {
+          panel.classList.add('hidden');
+          state.simOffsetSec = null;
+          txt.textContent = 'Simular';
+          badge.textContent = '● TIEMPO REAL';
+          badge.className = 'text-[9px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/90 border border-emerald-800/60 px-1.5 py-0.5 rounded';
+          tickReloj();
+        }
+      });
+
+      document.getElementById('btn-guardar-copia').addEventListener('click', guardarArchivoOCopia);
+      document.getElementById('btn-monitor-aire').addEventListener('click', abrirVentanaMonitorAire);
+      document.getElementById('btn-add-fila').addEventListener('click', () => abrirModalFila(null));
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        document.getElementById('modal-reset').classList.remove('hidden');
+      });
+
+      renderEscaleta();
+      tickReloj();
+      setInterval(tickReloj, 1000);
+    });
+  </script>
+
+  <!-- ===================================================================== -->
+  <!-- SINCRONIZACIÓN EN TIEMPO REAL CON FIREBASE FIRESTORE                  -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const badgeCloud = document.getElementById('badge-cloud-sync');
+
+    function setCloudBadge(texto, colorClasses) {
+      if (!badgeCloud) return;
+      badgeCloud.textContent = texto;
+      badgeCloud.className = `text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${colorClasses}`;
+    }
+
+    const firebaseConfigLocal = {
+      apiKey: "AIzaSyBw-kr30SQ8tX7akTU7yR3nsGjXJ1BK6A8",
+      authDomain: "escaleta-rz.firebaseapp.com",
+      projectId: "escaleta-rz",
+      storageBucket: "escaleta-rz.firebasestorage.app",
+      messagingSenderId: "211814983825",
+      appId: "1:211814983825:web:6cd3e46211da0e67723730"
+    };
+
+    const firebaseConfig = (typeof __firebase_config !== 'undefined')
+      ? JSON.parse(__firebase_config)
+      : firebaseConfigLocal;
+
+    const appId = (typeof __app_id !== 'undefined') ? __app_id : 'escaleta-rz-main';
+
+    if (firebaseConfig && firebaseConfig.apiKey) {
+      let db = null;
+      let user = null;
+      let aplicandoDesdeNube = false;
+
+      async function iniciarCloudSync() {
+        try {
+          setCloudBadge('☁ CONECTANDO...', 'text-amber-300 bg-amber-950/90 border border-amber-700');
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          const auth = getAuth(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            user = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            user = cred.user;
+          }
+
+          if (!user) return;
+
+          const estadoRef = doc(db, 'artifacts', appId, 'public', 'data', 'escaleta_state', 'current');
+          const calendarioRef = doc(db, 'artifacts', appId, 'public', 'data', 'escaleta_state', 'calendario');
+
+          onSnapshot(estadoRef, (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            aplicandoDesdeNube = true;
+            try {
+              if (data.rival) state.rival = data.rival;
+              if (data.competicion) state.competicion = data.competicion;
+              if (data.fecha) state.fecha = data.fecha;
+              if (data.kickoff) state.kickoff = data.kickoff;
+              if (Array.isArray(data.items) && data.items.length > 0) state.items = data.items;
+              if (data.completed) state.completed = data.completed;
+              if (data.collapsedSections) state.collapsedSections = data.collapsedSections;
+
+              const inpRival = document.getElementById('inp-rival');
+              const inpComp = document.getElementById('inp-competicion');
+              const inpFecha = document.getElementById('inp-fecha');
+              const inpKickoff = document.getElementById('inp-kickoff');
+              if (inpRival) inpRival.value = state.rival;
+              if (inpComp) inpComp.value = state.competicion;
+              if (inpFecha) inpFecha.value = state.fecha;
+              if (inpKickoff) inpKickoff.value = state.kickoff;
+
+              document.title = `Escaleta Videomarcador · Real Zaragoza vs ${state.rival}`;
+              renderSelectorPartidos();
+              renderEscaleta();
+              tickReloj();
+              setCloudBadge('☁ SINCRONIZADO', 'text-sky-300 bg-sky-950/90 border border-sky-700');
+            } finally {
+              aplicandoDesdeNube = false;
+            }
+          }, (err) => {
+            console.error('Error escuchando escaleta en nube:', err);
+            setCloudBadge('☁ ERROR SYNC', 'text-rose-300 bg-rose-950/90 border border-rose-700');
+          });
+
+          onSnapshot(calendarioRef, (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            if (Array.isArray(data.partidos) && data.partidos.length > 0) {
+              calendarioCasa = data.partidos;
+              renderSelectorPartidos();
+            }
+          }, (err) => {
+            console.error('Error escuchando calendario en nube:', err);
+          });
+
+          window.syncEstadoToCloud = async (payload) => {
+            if (!user || !db || aplicandoDesdeNube) return;
+            try {
+              await setDoc(estadoRef, { ...payload, updatedAt: Date.now() }, { merge: true });
+            } catch (err) {
+              console.error('Error guardando estado en nube:', err);
+              setCloudBadge('☁ ERROR GUARDAR', 'text-rose-300 bg-rose-950/90 border border-rose-700');
+            }
+          };
+
+          window.syncCalendarioToCloud = async (partidos) => {
+            if (!user || !db) return;
+            try {
+              await setDoc(calendarioRef, { partidos, updatedAt: Date.now() }, { merge: true });
+            } catch (err) {
+              console.error('Error guardando calendario en nube:', err);
+            }
+          };
+
+          setCloudBadge('☁ SINCRONIZADO', 'text-sky-300 bg-sky-950/90 border border-sky-700');
+        } catch (err) {
+          console.error('Error inicializando Firebase:', err);
+          setCloudBadge('☁ ERROR CONFIG', 'text-rose-300 bg-rose-950/90 border border-rose-700');
+        }
+      }
+
+      iniciarCloudSync();
+    } else {
+      setCloudBadge('☁ MODO LOCAL', 'text-slate-400 bg-slate-900 border border-slate-700');
+    }
+  </script>
+</body>
+</html>
